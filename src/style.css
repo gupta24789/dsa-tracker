@@ -524,7 +524,7 @@ body {
   height: 1em;
 }
 
-/* ── Spaced-review rating controls ──────────────────────────────────────── */
+/* ── Review flag toggle control ──────────────────────────────────────────── */
 .review-controls {
   display: inline-flex;
   align-items: center;
@@ -533,33 +533,42 @@ body {
   margin-left: 4px;
 }
 
-.review-btn {
-  padding: 3px 9px;
+.review-toggle-btn {
+  padding: 3px 12px;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   background: #fff;
-  font-size: 0.68rem;
+  color: #64748b;
+  font-size: 0.7rem;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
   cursor: pointer;
-  transition: background 0.12s, color 0.12s, border-color 0.12s;
+  transition: all 0.15s ease;
 }
 
-.review-again { color: #b91c1c; }
-.review-hard  { color: #b45309; }
-.review-good  { color: #15803d; }
-.review-easy  { color: #4f46e5; }
-.review-again:hover { background: #fee2e2; border-color: #fca5a5; }
-.review-hard:hover  { background: #fef3c7; border-color: #fcd34d; }
-.review-good:hover  { background: #dcfce7; border-color: #86efac; }
-.review-easy:hover  { background: #e0e7ff; border-color: #c7d2fe; }
-
-.review-status {
-  font-size: 0.68rem;
-  color: #94a3b8;
-  min-width: 54px;
-  font-family: 'Fira Code', monospace;
+.review-toggle-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
 }
-.review-status.due { color: #ef4444; font-weight: 700; }
+
+.review-toggle-btn.marked {
+  background: #4f46e5;
+  color: white;
+  border-color: #4f46e5;
+}
+
+.review-toggle-btn.marked:hover {
+  background: #4338ca;
+  border-color: #4338ca;
+}
+
+/* Visual indicator for problems marked for review */
+.practice-item.has-review-flag .problem-link::before {
+  content: "📌 ";
+  opacity: 0.7;
+  font-size: 0.85em;
+}
 
 /* ── Review view ────────────────────────────────────────────────────────── */
 .review-header h2 {
@@ -576,70 +585,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  margin-bottom: 8px;
 }
-
-.review-settings-btn {
-  flex-shrink: 0;
-  padding: 6px 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #4f46e5;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.review-settings-btn:hover { background: #eef2ff; border-color: #c7d2fe; }
-
-.review-cap-note {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 1px 8px;
-  border-radius: 99px;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.review-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  margin: 0 0 18px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-}
-.review-settings label { font-size: 0.85rem; color: #374151; display: flex; align-items: center; gap: 8px; }
-.review-settings input[type="number"] {
-  width: 70px;
-  padding: 5px 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.85rem;
-}
-.review-settings .cfg-hint { color: #94a3b8; font-size: 0.75rem; font-weight: 400; }
-.review-settings .cfg-check { align-items: center; }
-
-.cfg-days {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid #eef2f7;
-  border-bottom: 1px solid #eef2f7;
-}
-.cfg-days-title { font-size: 0.8rem; font-weight: 600; color: #374151; width: 100%; }
-.cfg-day { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; }
-.cfg-day input[type="number"] { width: 56px; }
-.cfg-hard { color: #b45309; }
-.cfg-good { color: #15803d; }
-.cfg-easy { color: #4f46e5; }
-.cfg-day input:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .review-empty {
   text-align: center;
@@ -649,6 +596,36 @@ body {
   background: #f8fafc;
   border: 1px dashed #cbd5e1;
   border-radius: 12px;
+}
+
+/* Review topic sections */
+.review-topic-section {
+  margin: 20px 0;
+}
+
+.review-topic-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #374151;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px 10px 0 0;
+  padding: 11px 16px;
+  margin: 0;
+}
+
+.review-topic-badge {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #e0e7ff;
+  color: #4338ca;
+  flex-shrink: 0;
 }
 
 /* Review list reuses the exact problems-list row styling (.section-body ol). */

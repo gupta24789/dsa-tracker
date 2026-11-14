@@ -18,33 +18,31 @@ document.addEventListener("DOMContentLoaded", () => {
     saveSolvedProblems();
   }
 
-  // ── Spaced-review data layer (keyed by problem URL, SM-2-lite) ────────────
+  // ── Simple review data layer (keyed by problem URL, boolean flag) ────────────
   const REVIEW_KEY = 'dsa_tracker_review';
-  const REVIEW_CFG_KEY = 'dsa_tracker_review_cfg';
-  let reviewData = {};        // url -> { interval, reps, ease, last, due }
-  const DAY_MS = 86400000;
-
-  // User-configurable review settings (everyone has their own pace).
-  // hardDays/goodDays/easyDays = base "days until due" applied when you rate;
-  // repeat correct reviews then grow the interval by the ease factor.
-  const DEFAULT_CFG = { dailyCap: 15, retireOnEasy: true, hardDays: 1, goodDays: 3, easyDays: 7 };
-  let reviewCfg = { ...DEFAULT_CFG };
+  let reviewData = {};        // url -> true (flagged for review)
 
   function loadReviewData() {
     try {
       const saved = localStorage.getItem(REVIEW_KEY);
-      if (saved) reviewData = JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Handle migration from old complex system to new simple system
+        if (typeof parsed === 'object') {
+          // If old format detected (has interval/reps/ease), convert to simple flags
+          reviewData = {};
+          Object.keys(parsed).forEach(url => {
+            // Keep any problem that was in the old system
+            reviewData[url] = true;
+          });
+        } else {
+          reviewData = parsed;
+        }
+      }
     } catch (_) { reviewData = {}; }
-    try {
-      const cfg = localStorage.getItem(REVIEW_CFG_KEY);
-      if (cfg) reviewCfg = { ...DEFAULT_CFG, ...JSON.parse(cfg) };
-    } catch (_) { reviewCfg = { ...DEFAULT_CFG }; }
   }
   function saveReviewData() {
     try { localStorage.setItem(REVIEW_KEY, JSON.stringify(reviewData)); } catch (_) {}
-  }
-  function saveReviewCfg() {
-    try { localStorage.setItem(REVIEW_CFG_KEY, JSON.stringify(reviewCfg)); } catch (_) {}
   }
 
   // ── Per-problem notes (keyed by problem URL) ──────────────────────────────
@@ -64,69 +62,22 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function hasNote(url) { return !!(notesData[url] && notesData[url].trim()); }
 
-  const RETIRE_DAYS = 3650;   // "don't show me again" ~ 10 years out
-
-  // Rate a problem and compute its next due date. rating: again|hard|good|easy
-  function scheduleReview(url, rating) {
-    const r = reviewData[url] || { interval: 0, reps: 0, ease: 2.5 };
-    if (rating === 'again') {
-      r.reps = 0;
-      r.interval = 0;                       // due again today
-      r.retired = false;
-    } else if (rating === 'easy' && reviewCfg.retireOnEasy) {
-      // Easy effectively retires the problem so the queue stays your weak spots.
-      r.reps += 1;
-      r.interval = RETIRE_DAYS;
-      r.retired = true;
+  // Simple review functions
+  function isMarkedForReview(url) {
+    return reviewData[url] === true;
+  }
+  
+  function toggleReviewFlag(url) {
+    if (reviewData[url]) {
+      delete reviewData[url];
     } else {
-      r.reps += 1;
-      r.retired = false;
-      const baseDays = rating === 'hard' ? reviewCfg.hardDays
-                     : rating === 'easy' ? reviewCfg.easyDays
-                     : reviewCfg.goodDays;
-      if (rating === 'hard') r.ease = Math.max(1.3, r.ease - 0.15);
-      if (rating === 'easy') r.ease = r.ease + 0.15;
-      if (r.reps === 1) {
-        r.interval = baseDays;                              // first review: your configured days
-      } else {
-        // Subsequent correct reviews grow, but never shorter than your base days.
-        const grown = Math.round(r.interval * (rating === 'hard' ? 1.2 : r.ease));
-        r.interval = Math.max(baseDays, grown);
-      }
+      reviewData[url] = true;
     }
-    r.last = Date.now();
-    r.due  = Date.now() + r.interval * DAY_MS;
-    reviewData[url] = r;
     saveReviewData();
   }
-
-  function isDue(url) {
-    const r = reviewData[url];
-    return r && !r.retired && r.due <= Date.now();
-  }
-  // Total problems actually due (uncapped) — for the badge.
-  function dueCount() {
-    return Object.keys(reviewData).filter(isDue).length;
-  }
-  // Due URLs sorted most-overdue first (used by the capped Review view).
-  function dueUrlsByPriority() {
-    return Object.keys(reviewData)
-      .filter(isDue)
-      .sort((a, b) => {
-        const ra = reviewData[a], rb = reviewData[b];
-        if (ra.due !== rb.due) return ra.due - rb.due;   // most overdue first
-        return (ra.ease || 2.5) - (rb.ease || 2.5);       // then hardest first
-      });
-  }
-  // Human-readable "next review" label for a scheduled problem.
-  function nextReviewLabel(url) {
-    const r = reviewData[url];
-    if (!r) return '';
-    const days = Math.round((r.due - Date.now()) / DAY_MS);
-    if (r.due <= Date.now()) return 'due now';
-    if (days <= 0) return 'due today';
-    if (days === 1) return 'in 1 day';
-    return `in ${days} days`;
+  
+  function reviewCount() {
+    return Object.keys(reviewData).filter(url => reviewData[url]).length;
   }
 
   function updateStats() {
@@ -302,10 +253,10 @@ document.addEventListener("DOMContentLoaded", () => {
       el.textContent = `${done}/${total}`;
       el.classList.toggle('all-done', total > 0 && done === total);
     });
-    // Review due-count badge
+    // Review count badge
     const rb = document.getElementById('nav-review-due');
     if (rb) {
-      const n = dueCount();
+      const n = reviewCount();
       rb.textContent = n > 0 ? String(n) : '';
       rb.classList.toggle('has-due', n > 0);
     }
@@ -394,11 +345,10 @@ document.addEventListener("DOMContentLoaded", () => {
   exportButton.addEventListener("click", () => {
     const payload = {
       type: 'dsa-tracker-backup',
-      version: 1,
+      version: 2,  // Incremented version for new format
       exportedAt: new Date().toISOString(),
       solved: [...solvedProblems],
-      review: reviewData,
-      reviewCfg: reviewCfg,
+      review: reviewData,  // Now just { url: true } flags
       notes: notesData
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -423,24 +373,35 @@ document.addEventListener("DOMContentLoaded", () => {
           alert('That does not look like a DSA Tracker backup file.');
           return;
         }
+        
+        // Handle both old (v1) and new (v2) formats
+        let reviewToImport = data.review || {};
+        if (data.version === 1) {
+          // Convert old complex format to new simple format
+          const converted = {};
+          Object.keys(reviewToImport).forEach(url => {
+            converted[url] = true;  // Keep all previously scheduled problems as flagged
+          });
+          reviewToImport = converted;
+        }
+        
         const counts = {
           solved: (data.solved || []).length,
-          review: Object.keys(data.review || {}).length,
+          review: Object.keys(reviewToImport).length,
           notes:  Object.keys(data.notes || {}).length
         };
         if (!confirm(`Import this backup and merge it into your current data?\n\n` +
                      `• ${counts.solved} solved problems\n` +
-                     `• ${counts.review} review schedules\n` +
+                     `• ${counts.review} review flags\n` +
                      `• ${counts.notes} notes`)) return;
 
         // Merge (imported data wins on conflicts).
         (data.solved || []).forEach(id => solvedProblems.add(id));
         saveSolvedProblems();
-        Object.assign(reviewData, data.review || {});
+        Object.assign(reviewData, reviewToImport);
         saveReviewData();
         Object.assign(notesData, data.notes || {});
         try { localStorage.setItem(NOTES_KEY, JSON.stringify(notesData)); } catch (_) {}
-        if (data.reviewCfg) { reviewCfg = { ...DEFAULT_CFG, ...data.reviewCfg }; saveReviewCfg(); }
 
         refreshSidebarProgress();
         // Re-render current view to reflect imported state.
@@ -698,15 +659,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return problemMeta[topic];
   }
 
-  function shuffle(a) {
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-  }
-
-  // ── Render the Review (due today) view ────────────────────────────────────
+  // ── Render the Review (flagged problems) view ────────────────────────────────
   async function renderReview() {
     currentView = 'review';
     topicTitle.textContent = 'Review';
@@ -715,11 +668,9 @@ document.addEventListener("DOMContentLoaded", () => {
     conceptsTab.parentElement.style.display = 'none';   // hide the tab group
     content.innerHTML = '<p style="color:#64748b">Loading review…</p>';
 
-    // All due, most-overdue first; then apply the user's daily cap.
-    const allDue = dueUrlsByPriority();
-    const totalDue = allDue.length;
-    const cap = reviewCfg.dailyCap > 0 ? reviewCfg.dailyCap : totalDue;
-    const cappedUrls = allDue.slice(0, cap);
+    // Get all flagged URLs
+    const flaggedUrls = Object.keys(reviewData).filter(url => reviewData[url]);
+    const totalFlagged = flaggedUrls.length;
 
     // Build a URL → metadata map from all topic files (so we can show titles).
     const metas = await Promise.all(ALL_TOPICS.map(loadProblemMeta));
@@ -735,127 +686,90 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (_) { return u; }
     }
 
-    // Never drop a due problem: fall back to a URL-derived title if metadata is missing.
-    const items = shuffle(cappedUrls.map(u => {
+    // Never drop a flagged problem: fall back to a URL-derived title if metadata is missing.
+    const items = flaggedUrls.map(u => {
       const meta = byUrl[u];
       if (meta && meta.title) return meta;
-      return { url: u, title: (meta && meta.title) || titleFromUrl(u), badge: (meta && meta.badge) || '' };
-    }));
+      return { url: u, title: (meta && meta.title) || titleFromUrl(u), badge: (meta && meta.badge) || '', topic: meta ? meta.topic : 'unknown' };
+    });
+
+    // Group by topic
+    const byTopic = {};
+    items.forEach(item => {
+      if (!byTopic[item.topic]) byTopic[item.topic] = [];
+      byTopic[item.topic].push(item);
+    });
 
     const div = document.createElement('div');
     div.className = 'markdown-content practice-md review-view';
 
-    const shownNote = totalDue > items.length
-      ? `<span class="review-cap-note">showing ${items.length} of ${totalDue} due (daily cap)</span>`
-      : '';
     const header = document.createElement('div');
     header.className = 'review-header';
     header.innerHTML = `
       <div class="review-header-top">
-        <h2>Due for review — <span id="reviewDueCount">${items.length}</span></h2>
-        <button class="review-settings-btn" id="reviewSettingsBtn" title="Review settings">⚙ Settings</button>
+        <h2>Marked for Review — <span id="reviewFlaggedCount">${totalFlagged}</span></h2>
       </div>
-      <p class="review-sub">Mixed across topics, pattern labels hidden. Identify the approach cold, then rate your recall. ${shownNote}</p>
-      <div class="review-settings" id="reviewSettings" hidden>
-        <label>Daily review cap
-          <input type="number" id="cfgDailyCap" min="0" step="1" value="${reviewCfg.dailyCap}">
-          <span class="cfg-hint">(0 = no limit)</span>
-        </label>
-        <div class="cfg-days">
-          <span class="cfg-days-title">Days until due (first review):</span>
-          <label class="cfg-day"><span class="cfg-hard">Hard</span>
-            <input type="number" id="cfgHardDays" min="0" step="1" value="${reviewCfg.hardDays}"></label>
-          <label class="cfg-day"><span class="cfg-good">Good</span>
-            <input type="number" id="cfgGoodDays" min="0" step="1" value="${reviewCfg.goodDays}"></label>
-          <label class="cfg-day"><span class="cfg-easy">Easy</span>
-            <input type="number" id="cfgEasyDays" min="0" step="1" value="${reviewCfg.easyDays}" ${reviewCfg.retireOnEasy ? 'disabled' : ''}></label>
-          <span class="cfg-hint">Again is always today. Later reviews grow automatically.</span>
-        </div>
-        <label class="cfg-check">
-          <input type="checkbox" id="cfgRetire" ${reviewCfg.retireOnEasy ? 'checked' : ''}>
-          Rating <b>Easy</b> retires a problem (stops reviewing it)
-        </label>
-      </div>`;
+      <p class="review-sub">Problems you've flagged for practice. Click to solve, then unmark when confident.</p>
+    `;
     div.appendChild(header);
 
     if (items.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'review-empty';
-      empty.innerHTML = totalDue === 0
-        ? '🎉 Nothing due right now. Solve problems and rate them to build your review queue.'
-        : '✅ Daily cap reached — you\'re caught up for today. Raise the cap in Settings to do more.';
+      empty.innerHTML = '🎉 No problems marked for review. Mark problems you want to practice again.';
       div.appendChild(empty);
       content.innerHTML = '';
       content.appendChild(div);
-      wireReviewSettings(div);
       return;
     }
 
-    // Reuse the exact problems-list layout: .section-body.open > ol > li.
-    const body = document.createElement('div');
-    body.className = 'section-body open';
-    const ol = document.createElement('ol');
-    items.forEach(p => {
-      const li = document.createElement('li');
-      li.dataset.reviewRow = '1';
-      const item = document.createElement('span');
-      item.className = 'practice-item';
-      // Guarantee a visible title even if metadata was missing/empty.
-      const displayTitle = (p && p.title && p.title.trim()) ? p.title : titleFromUrl(p && p.url);
-      // No pattern/section shown — just title + (difficulty) to force cold recall.
-      item.innerHTML = `<a href="${p.url}" target="_blank" rel="noopener" class="problem-link">${displayTitle}</a>
-        ${p.badge ? `<span class="problem-category ${p.badge}">${p.badge}</span>` : ''}`;
-      li.appendChild(item);
-      attachReviewControls(item, p.url);
-      attachNoteControl(item, p.url);
-      ol.appendChild(li);
+    // Render problems grouped by topic
+    const topicOrder = ALL_TOPICS.filter(t => byTopic[t]);
+    topicOrder.forEach(topic => {
+      const topicProblems = byTopic[topic];
+      
+      const section = document.createElement('div');
+      section.className = 'review-topic-section';
+      
+      const heading = document.createElement('h3');
+      heading.className = 'review-topic-heading';
+      heading.textContent = formatName(topic);
+      
+      const badge = document.createElement('span');
+      badge.className = 'review-topic-badge';
+      badge.textContent = topicProblems.length;
+      heading.appendChild(badge);
+      
+      section.appendChild(heading);
+
+      const body = document.createElement('div');
+      body.className = 'section-body open';
+      const ol = document.createElement('ol');
+      
+      topicProblems.forEach(p => {
+        const li = document.createElement('li');
+        li.dataset.reviewRow = '1';
+        const item = document.createElement('span');
+        item.className = 'practice-item';
+        const displayTitle = (p && p.title && p.title.trim()) ? p.title : titleFromUrl(p && p.url);
+        item.innerHTML = `<a href="${p.url}" target="_blank" rel="noopener" class="problem-link">${displayTitle}</a>
+          ${p.badge ? `<span class="problem-category ${p.badge}">${p.badge}</span>` : ''}`;
+        li.appendChild(item);
+        attachReviewControls(item, p.url);
+        attachNoteControl(item, p.url);
+        ol.appendChild(li);
+      });
+      
+      body.appendChild(ol);
+      section.appendChild(body);
+      div.appendChild(section);
     });
-    body.appendChild(ol);
-    div.appendChild(body);
 
     content.innerHTML = '';
     content.appendChild(div);
-    wireReviewSettings(div);
   }
 
-  // Wire the collapsible review-settings panel (cap + due-days + retire-on-easy).
-  function wireReviewSettings(root) {
-    const btn   = root.querySelector('#reviewSettingsBtn');
-    const panel = root.querySelector('#reviewSettings');
-    const cap   = root.querySelector('#cfgDailyCap');
-    const retire= root.querySelector('#cfgRetire');
-    const hard  = root.querySelector('#cfgHardDays');
-    const good  = root.querySelector('#cfgGoodDays');
-    const easy  = root.querySelector('#cfgEasyDays');
-    if (!btn || !panel) return;
 
-    // Keep the panel open across the re-render triggered by a cap change.
-    let keepOpen = panel.dataset.open === '1';
-    if (keepOpen) panel.hidden = false;
-
-    btn.addEventListener('click', () => {
-      panel.hidden = !panel.hidden;
-      panel.dataset.open = panel.hidden ? '0' : '1';
-    });
-
-    cap.addEventListener('change', () => {
-      reviewCfg.dailyCap = Math.max(0, parseInt(cap.value, 10) || 0);
-      saveReviewCfg();
-      panel.dataset.open = '1';
-      renderReview();          // re-render with the new cap
-    });
-    retire.addEventListener('change', () => {
-      reviewCfg.retireOnEasy = retire.checked;
-      easy.disabled = retire.checked;   // easy-days irrelevant when retiring
-      saveReviewCfg();
-    });
-    [['hardDays', hard], ['goodDays', good], ['easyDays', easy]].forEach(([key, el]) => {
-      el.addEventListener('change', () => {
-        reviewCfg[key] = Math.max(0, parseInt(el.value, 10) || 0);
-        saveReviewCfg();
-      });
-    });
-  }
 
   // ── Render ────────────────────────────────────────────────────────────────
   async function render() {
@@ -1044,71 +958,49 @@ document.addEventListener("DOMContentLoaded", () => {
     return div;
   }
 
-  // ── Review rating control (added to each problem row) ─────────────────────
-  const RATINGS = [
-    ['again', 'Again'],
-    ['hard',  'Hard'],
-    ['good',  'Good'],
-    ['easy',  'Easy']
-  ];
-
+  // ── Review flag control (toggle button to mark/unmark for review) ────────────
   function attachReviewControls(item, url, opts = {}) {
     const wrap = document.createElement('span');
     wrap.className = 'review-controls';
 
-    const status = document.createElement('span');
-    status.className = 'review-status';
+    const btn = document.createElement('button');
+    btn.className = 'review-toggle-btn';
+    btn.type = 'button';
 
-    // Gating: in topic view, only reveal the rating buttons once the problem
-    // is solved or already has a review schedule.
-    const gateCb = opts.gatedBy || null;
-    function shouldShow() {
-      if (!gateCb) return true;              // review view or ungated
-      return gateCb.checked || !!reviewData[url];
-    }
-    function applyVisibility() {
-      wrap.style.display = shouldShow() ? 'inline-flex' : 'none';
+    function updateButton() {
+      const isMarked = isMarkedForReview(url);
+      btn.textContent = isMarked ? '✓ Reviewing' : '+ Review';
+      btn.classList.toggle('marked', isMarked);
+      btn.title = isMarked ? 'Remove from review' : 'Mark for review';
+      
+      // Add bookmark indicator in problem list
+      item.classList.toggle('has-review-flag', isMarked);
     }
 
-    function refreshStatus() {
-      if (reviewData[url]) {
-        status.textContent = nextReviewLabel(url);
-        status.classList.toggle('due', isDue(url));
-      } else {
-        status.textContent = '';
+    btn.addEventListener('click', () => {
+      toggleReviewFlag(url);
+      updateButton();
+      refreshSidebarProgress();
+      
+      // If we're in the Review view, remove the row when unmarked
+      const li = item.closest('li');
+      if (li && li.dataset.reviewRow === '1' && !isMarkedForReview(url)) {
+        li.classList.add('review-cleared');
+        setTimeout(() => { 
+          li.remove(); 
+          updateReviewHeaderCount(); 
+        }, 250);
       }
-    }
-
-    RATINGS.forEach(([key, label]) => {
-      const b = document.createElement('button');
-      b.className = `review-btn review-${key}`;
-      b.type = 'button';
-      b.textContent = label;
-      b.title = `Rate recall: ${label}`;
-      b.addEventListener('click', () => {
-        scheduleReview(url, key);
-        refreshStatus();
-        refreshSidebarProgress();
-        // If we're inside the Review view, drop the row once rated (no longer due).
-        const li = item.closest('li');
-        if (li && li.dataset.reviewRow === '1' && !isDue(url)) {
-          li.classList.add('review-cleared');
-          setTimeout(() => { li.remove(); updateReviewHeaderCount(); }, 250);
-        }
-      });
-      wrap.appendChild(b);
     });
 
-    wrap.appendChild(status);
+    wrap.appendChild(btn);
     item.appendChild(wrap);
-    refreshStatus();
-    applyVisibility();
-    if (gateCb) gateCb.addEventListener('change', applyVisibility);
+    updateButton();
   }
 
   function updateReviewHeaderCount() {
-    const el = document.getElementById('reviewDueCount');
-    if (el) el.textContent = dueCount();
+    const el = document.getElementById('reviewFlaggedCount');
+    if (el) el.textContent = reviewCount();
   }
 
   // ── Per-problem note control (button + collapsible editor) ────────────────
@@ -1200,15 +1092,12 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
 
-    // ── Attach spaced-review rating controls to each problem row ──────────
-    // In topic view, controls reveal once the problem is solved or already
-    // scheduled (keeps unsolved rows clean); always shown in the Review view.
+    // ── Attach review flag toggle to each problem row ──────────────────────────
     div.querySelectorAll('.practice-item').forEach(item => {
       const link = item.querySelector('.problem-link');
       if (!link) return;
       const url = link.getAttribute('href');
-      const cb = item.querySelector('input[type="checkbox"]');
-      attachReviewControls(item, url, { gatedBy: cb });
+      attachReviewControls(item, url);
       attachNoteControl(item, url);
     });
 
