@@ -23,7 +23,7 @@
 8. [Remove Duplicates from Sorted Array](https://leetcode.com/problems/remove-duplicates-from-sorted-array/) `easy`
 9. [Remove Duplicates from Sorted Array II](https://leetcode.com/problems/remove-duplicates-from-sorted-array-ii/) `medium`
 10. [Sort an array of 0's 1's and 2's](https://leetcode.com/problems/sort-colors/) `medium`
-11. [Rearrange Array Alternately](https://practice.geeksforgeeks.org/problems/rearrange-array-alternately-1587115620/1) `medium`
+11. [Rearrange Array Alternately](https://www.geeksforgeeks.org/problems/-rearrange-array-alternately-1587115620/1) `medium`
 12. [Rearrange the array in alternating positive and negative items](https://leetcode.com/problems/rearrange-array-elements-by-sign/) `medium`
 13. [Two Sum II - Input Array Is Sorted](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/) `medium`
 14. [Container With Most Water](https://leetcode.com/problems/container-with-most-water/) `medium`
