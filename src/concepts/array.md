@@ -205,6 +205,24 @@ for right in range(n):
     update result  # e.g. max(result, right - left + 1)
 ```
 
+**Important variations:**
+
+| Variation | Goal | Update formula |
+|-----------|------|----------------|
+| Longest valid window | Find maximum length | `best = max(best, right - left + 1)` |
+| Smallest valid window | Find minimum length | `while valid: best = min(best, right - left + 1); left += 1` |
+| Count at most k | Count valid windows | `count += right - left + 1` |
+| Exactly k | Count exact matches | `exactly_k = at_most(k) - at_most(k - 1)` |
+
+**Interview triggers:**
+
+| Problem wording | Pattern type |
+|-----------------|--------------|
+| Subarray of size k | Fixed window |
+| Longest/shortest satisfying condition | Variable window |
+| At most k distinct/odd | Count windows |
+| Exactly k distinct | at_most(k) - at_most(k-1) |
+
 > **In an interview:** trigger words are *"longest / shortest contiguous subarray/substring"* with **non-negative** values. Ask: can values be negative? If yes, this breaks — reach for prefix+hashing.
 > **Remember:** expand right always, shrink left only when the window breaks the rule.
 
@@ -212,51 +230,185 @@ for right in range(n):
 
 ## Pattern 4: Prefix Sum + Hashing
 
-**The idea:** Compute cumulative sums. Store them in a hashmap to answer "does a subarray with sum K exist?" in O(1).
+### The idea
 
-**Analogy:** Imagine a road with milestones. The distance between milestone 7 and milestone 3 is 4. If you store all milestones in a map, you can instantly check if a stretch of exactly K miles exists.
+A prefix sum stores the cumulative sum from the beginning of the array.
 
-```viz
-{
-  "title": "Prefix Sum + Hashing — Subarray sum = K",
-  "description": "arr = [3, 1, 2, -2, 4], K=3. prefix[j]-K in map → subarray found. Always seed map with {0:1}.",
-  "array": [3, 1, 2, -2, 4],
-  "speed": 1000,
+For a subarray from index `l` to `r`:
+
+```
+sum(l, r) = prefix[r] - prefix[l-1]
+```
+
+Instead of checking every subarray, use a hash map to remember previous prefix sums.
+
+**Core equation:** `required = prefix - k`
+
+### Analogy
+
+Think of a bank balance. If your balance was `20` earlier and is `35` now, you added `15` in between. To find a subarray with sum `k`, look for an earlier prefix equal to `current_prefix - k`.
+
+```viz{
+  "type": "array",
+  "title": "Prefix sums",
+  "items": [2, 3, 1, 4],
   "steps": [
-    { "pointers": { "i": 0 }, "highlight": [0], "label": "prefix=3. Need 3-3=0 → 0 is in map! Subarray arr[0..0]=[3] ✓. Store {3:1}." },
-    { "pointers": { "i": 1 }, "highlight": [1], "label": "prefix=4. Need 4-3=1 → not in map. Store {4:1}." },
-    { "pointers": { "i": 2 }, "highlight": [1,2], "label": "prefix=6. Need 6-3=3 → 3 is in map! Subarray arr[1..2]=[1,2] ✓. Store {6:1}." },
-    { "pointers": { "i": 3 }, "highlight": [3], "label": "prefix=4. Need 4-3=1 → not in map. Store {4:2}." },
-    { "pointers": { "i": 4 }, "highlight": [4], "label": "prefix=8. Need 8-3=5 → not in map. Store {8:1}.", "note": "2 subarrays sum to K=3: [3] and [1,2]. Works even with the negative (-2) ✓" }
+    {"values": [0, 2, 5, 6, 10], "label": "Prefix sums (including the empty prefix)"}
   ]
 }
 ```
 
-**Key formula:** `sum[i..j] = prefix[j] - prefix[i-1]`  
-So if `prefix[j] - K` exists in the map → subarray found.
+### The boundary idea
 
-**When to use:**
-- Subarray sum equals K
-- Longest subarray with sum K
-- Count subarrays with given XOR
-- Zero-sum subarray
-- Works with **negative numbers** (unlike sliding window)
+For `nums = [2, 3, 1, 4]`:
 
-**Complexity:** Time O(n) · Space O(n)
-
-**Template:**
-```python
-prefix = 0
-mp = {0: 1}          # seed: empty prefix has sum 0
-for num in arr:
-    prefix += num
-    if prefix - K in mp:
-        count += mp[prefix - K]
-    mp[prefix] = mp.get(prefix, 0) + 1
+```
+Array index:      0   1   2   3
+Array:            2   3   1   4
+Prefix boundary:  0   1   2   3   4
+Prefix sum:       0   2   5   6  10
 ```
 
-> **In an interview:** trigger words are *"count / exact sum = K / XOR = K / zero-sum"*, especially **with negatives**. Always seed the map with `{0: 1}`.
-> **Remember:** if `prefix - K` was seen before, a subarray summing to K ends here.
+- A boundary represents how many elements have been consumed.
+- Boundary `0` is before the first element: the empty prefix.
+- Boundary `i + 1` is after array index `i`.
+
+This is why the prefix array often has `n + 1` elements.
+
+### Three common patterns
+
+#### 1. Find any subarray with sum `k`
+
+**Map:** prefix sum → index. Initialize with `{0: -1}` (`-1` = virtual index before the array).
+
+```python
+prefix = 0
+seen = {0: -1}
+for i, num in enumerate(nums):
+    prefix += num
+    required = prefix - k
+    if required in seen:
+        return [seen[required] + 1, i]
+    seen[prefix] = i
+```
+
+#### 2. Longest subarray with sum `k`
+
+**Map:** prefix sum → earliest index. Initialize with `{0: -1}`.
+
+```python
+prefix = 0
+seen = {0: -1}
+best = 0
+for i, num in enumerate(nums):
+    prefix += num
+    required = prefix - k
+    if required in seen:
+        best = max(best, i - seen[required])
+    if prefix not in seen:      # keep the earliest occurrence
+        seen[prefix] = i
+```
+
+**Why keep the earliest index?** For the same prefix sum, an earlier index gives a longer subarray. Never overwrite it.
+
+#### 3. Count subarrays with sum `k`
+
+**Map:** prefix sum → frequency. Initialize with `{0: 1}` (the empty prefix has occurred once).
+
+```python
+prefix = 0
+freq = {0: 1}
+count = 0
+for num in nums:
+    prefix += num
+    required = prefix - k
+    count += freq.get(required, 0)
+    freq[prefix] = freq.get(prefix, 0) + 1
+```
+
+**Why frequency instead of index?** The same prefix sum can occur multiple times. Each earlier occurrence creates another valid subarray ending at the current index.
+
+### Visual intuition: finding a subarray
+
+Example: `nums = [2, -1, 2]`, `k = 3`
+
+```viz
+{
+  "type": "array",
+  "title": "Current prefix 3 needs an earlier prefix 0",
+  "items": [2, -1, 2],
+  "highlights": [
+    {"range": [0, 2], "label": "Sum = 3"}
+  ],
+  "steps": [
+    {"values": [0, 2, 1, 3], "label": "Prefix sums"},
+    {"label": "At the final element: required = 3 - 3 = 0"},
+    {"label": "Prefix 0 exists before index 0, so the subarray is [0..2]"}
+  ]
+}
+```
+
+### The three initializations — don't mix them up
+
+| Goal | Map initialization | Store |
+|---|---|---|
+| Find any subarray | `{0: -1}` | Prefix → index |
+| Longest subarray | `{0: -1}` | Earliest prefix index |
+| Count subarrays | `{0: 1}` | Prefix → frequency |
+
+**Important distinction:**
+- `-1` is a virtual array index used to calculate subarray boundaries.
+- `1` is the frequency of the empty prefix.
+- They serve different purposes.
+
+### When to use
+
+- Find/count subarrays with a target sum.
+- Find the longest subarray with a target sum.
+- Array contains negative numbers.
+- Repeated cumulative sums need to be tracked.
+- The problem asks about a contiguous range and a sum or cumulative balance.
+
+### Prefix Sum vs Sliding Window
+
+| Situation | Preferred pattern |
+|---|---|
+| Sum target, all values non-negative | Sliding Window can work |
+| Sum target, negative values possible | Prefix Sum + Hashing |
+| Count subarrays with sum `k` | Prefix Sum + Hashing |
+| Longest subarray with sum `k` | Prefix Sum + Hashing |
+
+Sliding Window's usual sum-based shrinking logic relies on non-negative values. Prefix Sum + Hashing handles positive, zero, and negative values.
+
+### Complexity
+
+| Operation | Time | Extra space |
+|---|---:|---:|
+| Find any | `O(n)` average | `O(n)` |
+| Longest | `O(n)` average | `O(n)` |
+| Count | `O(n)` average | `O(n)` |
+
+Each element is processed once. Hash map operations take `O(1)` average time.
+
+### Interview triggers
+
+| Problem wording | Think |
+|---|---|
+| Find a subarray with sum `k` | Prefix + index map |
+| Longest subarray with sum `k` | Prefix + earliest index |
+| Count subarrays with sum `k` | Prefix + frequency map |
+| Negative numbers in target-sum subarray | Prefix Sum + Hashing |
+| Number of subarrays with a given balance/difference | Prefix Sum + Hashing |
+
+### Quick checklist
+
+1. Is the required range contiguous?
+2. Can I express the subarray sum as `current_prefix - previous_prefix`?
+3. Do I need any subarray, the longest, or the count?
+4. Should the map store an index or a frequency?
+5. For longest length, am I preserving the earliest index?
+
+**Remember:** `required = prefix - k`. Choose the map initialization based on what the problem asks you to return.
 
 ---
 
