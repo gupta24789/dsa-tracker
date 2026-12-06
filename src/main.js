@@ -111,6 +111,13 @@ document.addEventListener("DOMContentLoaded", () => {
     "recursion", "tree", "graphs", "dp", "greedy", "tries", "string", "bits"
   ]);
 
+  // Every topic has an intuitions file; topics whose file is still empty
+  // fall back to a "coming soon" panel inside loadMarkdown.
+  const INTUITION_TOPICS = new Set([
+    "array", "binarySearch", "linkedList", "stackAndQueue", "heaps",
+    "recursion", "tree", "graphs", "dp", "greedy", "tries", "string", "bits"
+  ]);
+
   const ALL_TOPICS = ["array", "binarySearch", "linkedList", "stackAndQueue", "heaps",
     "recursion", "tree", "graphs", "dp", "greedy", "tries", "string", "bits"];
 
@@ -119,8 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const content        = document.getElementById("content");
   const resetButton    = document.getElementById("resetButton");
   const tabsRow        = document.getElementById("tabsRow");
-  const conceptsTab    = document.getElementById("conceptsTab");
-  const problemsTab    = document.getElementById("problemsTab");
+  const viewSelect     = document.getElementById("viewSelect");
   const topbarStats    = document.getElementById("topbarStats");
   const menuToggle     = document.getElementById("menuToggle");
   const sidebar        = document.getElementById("sidebar");
@@ -128,7 +134,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const appShell       = document.getElementById("appShell");
 
   let currentTopic = "array";
-  let currentTab   = "concepts"; // "concepts" | "problems"
+  let currentTab   = "concepts"; // "concepts" | "intuitions" | "problems"
   let currentView  = "topic";    // "topic" | "review"
 
   // ── Per-topic progress (for sidebar badges) ───────────────────────────────
@@ -276,23 +282,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ── Sync tab visibility based on current topic ────────────────────────────
   function syncTabs() {
-    const hasConcepts = CONCEPTS_TOPICS.has(currentTopic);
-    const hasProblems = PROBLEMS_TOPICS.has(currentTopic);
+    const hasConcepts   = CONCEPTS_TOPICS.has(currentTopic);
+    const hasIntuitions = INTUITION_TOPICS.has(currentTopic);
+    const hasProblems   = PROBLEMS_TOPICS.has(currentTopic);
 
-    conceptsTab.style.display = hasConcepts ? '' : 'none';
-    problemsTab.style.display = hasProblems ? '' : 'none';
+    // Offer only the views that exist for this topic
+    const available = [
+      hasConcepts   && 'concepts',
+      hasIntuitions && 'intuitions',
+      hasProblems   && 'problems'
+    ].filter(Boolean);
 
-    // If current tab isn't available for this topic, switch to one that is
-    if (currentTab === 'concepts' && !hasConcepts) currentTab = 'problems';
-    if (currentTab === 'problems' && !hasProblems) currentTab = 'concepts';
+    [...viewSelect.options].forEach(opt => {
+      opt.hidden = !available.includes(opt.value);
+      opt.disabled = opt.hidden;
+    });
 
-    conceptsTab.classList.toggle('active', currentTab === 'concepts');
-    problemsTab.classList.toggle('active', currentTab === 'problems');
+    // If current view isn't available for this topic, switch to one that is
+    if (!available.includes(currentTab)) currentTab = available[0] || 'concepts';
+    viewSelect.value = currentTab;
 
     // Topbar title
     topicTitle.textContent = formatName(currentTopic);
 
-    // Stats + reset only for problems tab
+    // Stats + reset only for problems view
     const showStats = currentTab === 'problems';
     topbarStats.style.visibility = showStats ? 'visible' : 'hidden';
     resetButton.style.display    = showStats ? 'inline-block' : 'none';
@@ -311,15 +324,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   sidebarBackdrop.addEventListener("click", closeSidebarMobile);
 
-  // ── Event: tab clicks ─────────────────────────────────────────────────────
-  conceptsTab.addEventListener('click', () => {
-    currentTab = 'concepts';
-    syncTabs();
-    render();
-  });
-
-  problemsTab.addEventListener('click', () => {
-    currentTab = 'problems';
+  // ── Event: view dropdown change ───────────────────────────────────────────
+  viewSelect.addEventListener('change', () => {
+    currentTab = viewSelect.value;
     syncTabs();
     render();
   });
@@ -665,7 +672,7 @@ document.addEventListener("DOMContentLoaded", () => {
     topicTitle.textContent = 'Review';
     topbarStats.style.visibility = 'hidden';
     resetButton.style.display = 'none';
-    conceptsTab.parentElement.style.display = 'none';   // hide the tab group
+    viewSelect.parentElement.style.display = 'none';   // hide the view dropdown
     content.innerHTML = '<p style="color:#64748b">Loading review…</p>';
 
     // Get all flagged URLs
@@ -773,12 +780,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ── Render ────────────────────────────────────────────────────────────────
   async function render() {
-    // Leaving review view → restore the tab group for topic views.
-    conceptsTab.parentElement.style.display = '';
+    // Leaving review view → restore the view dropdown for topic views.
+    viewSelect.parentElement.style.display = '';
     content.innerHTML = '';
     try {
-      if (currentTab === 'concepts') {
-        const div = await loadMarkdown('concepts', currentTopic);
+      if (currentTab === 'concepts' || currentTab === 'intuitions') {
+        const div = await loadMarkdown(currentTab, currentTopic);
         content.appendChild(div);
 
         // Make each ## section collapsible + add a pattern jump-list
@@ -918,7 +925,32 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadMarkdown(folder, topic) {
     const res = await fetch(`src/${folder}/${topic}.md?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const md = await res.text();
+    let md = await res.text();
+
+    // Empty content file (e.g. an intuition file not written yet) → placeholder
+    if (!md.trim()) {
+      const empty = document.createElement('div');
+      empty.className = 'view-placeholder';
+      empty.innerHTML = `
+        <span class="view-placeholder-icon">🚧</span>
+        <h3>${formatName(topic)} — Intuitions coming soon</h3>
+        <p>Detailed intuition notes for this topic haven't been written yet.
+           Meanwhile, the Concepts view covers the same patterns.</p>`;
+      return empty;
+    }
+
+    // ── Math handling ────────────────────────────────────────────────────────
+    // Extract \( … \) and \[ … \] spans (possibly multi-line) BEFORE marked
+    // can mangle them (it eats the backslashes and turns _ / * into <em>),
+    // park them behind %%MATHn%% placeholders, then splice KaTeX-rendered
+    // HTML directly into the parsed HTML string.
+    const mathItems = [];
+    const mathRe = /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)/g;
+    md = md.replace(mathRe, (_m, disp, inl) => {
+      const isDisplay = disp !== undefined;
+      mathItems.push({ tex: isDisplay ? disp : inl, display: isDisplay });
+      return `%%MATH${mathItems.length - 1}%%`;
+    });
 
     const renderer = new marked.Renderer();
     
@@ -945,7 +977,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const div = document.createElement('div');
     div.className = 'markdown-content';
-    div.innerHTML = marked.parse(md, { renderer, breaks: true, gfm: true });
+
+    let html = marked.parse(md, { renderer, breaks: true, gfm: true });
+
+    // Splice KaTeX HTML in place of the placeholders. If KaTeX failed to
+    // load, fall back to the original \( … \) / \[ … \] text.
+    if (mathItems.length) {
+      html = html.replace(/%%MATH(\d+)%%/g, (_m, i) => {
+        const item = mathItems[+i];
+        if (window.katex) {
+          try {
+            return katex.renderToString(item.tex, {
+              displayMode: item.display,
+              throwOnError: false
+            });
+          } catch (err) {
+            console.error('KaTeX error:', err);
+          }
+        }
+        return item.display ? `\\[${item.tex}\\]` : `\\(${item.tex}\\)`;
+      });
+    }
+
+    div.innerHTML = html;
 
     // Render any viz blocks
     if (window.__vizQueue && window.__vizQueue.length) {

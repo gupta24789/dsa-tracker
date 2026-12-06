@@ -234,6 +234,46 @@ body {
   box-shadow: 0 2px 8px rgba(0,0,0,0.12);
 }
 
+/* ── View dropdown (replaces the tab pills) ──────────────────────────────── */
+.view-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 8px 34px 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background-color: white;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23667eea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  color: #667eea;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  outline: none;
+}
+
+.view-select:hover { background-color: #f8f9ff; }
+
+/* Placeholder for views whose content file is still empty */
+.view-placeholder {
+  text-align: center;
+  padding: 64px 24px;
+  color: #64748b;
+}
+
+.view-placeholder-icon {
+  font-size: 2.4rem;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.view-placeholder h3 {
+  color: #334155;
+  margin-bottom: 8px;
+}
+
 .topbar-stats {
   display: flex;
   align-items: center;
@@ -981,6 +1021,7 @@ body {
   .topbar { gap: 10px; }
   .topbar-stats { order: 3; }
   .tab-btn { padding: 7px 16px; }
+  .view-select { padding: 7px 30px 7px 12px; font-size: 13px; }
 }
 
 /* ── Mermaid diagram wrapper ─────────────────────────────────────────────── */

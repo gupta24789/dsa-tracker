@@ -8,11 +8,13 @@
   <meta http-equiv="Expires" content="0" />
   <title>Practice Tracker</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
-  <link rel="stylesheet" href="src/style.css?v=25" />
+  <link rel="stylesheet" href="src/style.css?v=27" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/atom-one-dark.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
   <script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -42,8 +44,11 @@
         <button class="menu-toggle" id="menuToggle" title="Menu">☰</button>
         <h1 class="topbar-title" id="topicTitle">Array</h1>
         <div class="tab-group" id="tabsRow">
-          <button class="tab-btn active" id="conceptsTab">Concepts</button>
-          <button class="tab-btn" id="problemsTab">Problems</button>
+          <select class="view-select" id="viewSelect" title="Choose content type">
+            <option value="concepts">Concepts</option>
+            <option value="intuitions">Intuitions</option>
+            <option value="problems">Problems</option>
+          </select>
         </div>
         <div class="topbar-stats" id="topbarStats">
           <span class="mini-stat"><span id="completedProblems">0</span>/<span id="totalProblems">0</span></span>
@@ -56,17 +61,17 @@
     </div>
   </div>
 
-  <script src="src/viz/colors.js?v=25"></script>
-  <script src="src/viz/array.js?v=25"></script>
-  <script src="src/viz/table.js?v=25"></script>
-  <script src="src/viz/tree.js?v=25"></script>
-  <script src="src/viz/linkedlist.js?v=25"></script>
-  <script src="src/viz/graph.js?v=25"></script>
-  <script src="src/viz/stackqueue.js?v=25"></script>
-  <script src="src/viz/recursion.js?v=25"></script>
-  <script src="src/viz/heap.js?v=25"></script>
-  <script src="src/viz/index.js?v=25"></script>
-  <script src="src/main.js?v=25"></script>
+  <script src="src/viz/colors.js?v=27"></script>
+  <script src="src/viz/array.js?v=27"></script>
+  <script src="src/viz/table.js?v=27"></script>
+  <script src="src/viz/tree.js?v=27"></script>
+  <script src="src/viz/linkedlist.js?v=27"></script>
+  <script src="src/viz/graph.js?v=27"></script>
+  <script src="src/viz/stackqueue.js?v=27"></script>
+  <script src="src/viz/recursion.js?v=27"></script>
+  <script src="src/viz/heap.js?v=27"></script>
+  <script src="src/viz/index.js?v=27"></script>
+  <script src="src/main.js?v=27"></script>
 
   <!-- Scroll navigation buttons -->
   <button class="scroll-btn scroll-top" title="Go to top" onclick="document.querySelector('.main-area').scrollTo({top:0,behavior:'smooth'})">↑</button>
