@@ -1,56 +1,55 @@
-# Binary Search — Detailed Intuition Playbook
+# Binary Search — Detailed Intuition Notes
+## One consistent convention: inclusive interval and `while left <= right`
 
-> **Learning goal:** Understand binary search as a way to eliminate impossible parts of a search space. The goal is not to memorise pointer templates, but to know exactly why each half can be discarded.
+> **Learning goal:** Understand binary search as a way to eliminate impossible parts of a search space. Use one consistent interval convention throughout these notes: `left` and `right` are both valid candidates, and every binary-search loop uses `while left <= right`.
 >
-> **Study sequence:** Understand the search space → identify the monotonic property → decide what `mid` tells us → discard the impossible region → preserve the answer boundary → implement → analyse.
+> **Core idea:** When a midpoint is a possible answer, save it in `ans` before moving past it. This lets us use the same inclusive-interval loop for exact search, first/last boundaries, answer-space search, and other variations.
 
 ---
 
 # How to use these notes
 
-Every pattern follows the same learning path.
+Every pattern follows this learning path:
 
-| Step | What to understand |
-|---|---|
-| 1. Problem understanding | What are we searching for: a value, a boundary, a peak, or an answer? |
-| 2. Search space | What are the possible positions or answers? |
-| 3. Monotonic property | What lets us eliminate half the search space? |
-| 4. Brute force | What would a linear scan or direct approach cost? |
-| 5. Pointer reasoning | What does the middle element tell us? |
-| 6. Boundary walkthrough | How do `left`, `right`, and `mid` change? |
-| 7. Invariant | What must remain true after every iteration? |
-| 8. Implementation | Why are we using `left <= right` or `left < right`? |
-| 9. Complexity | How many times can the search space be halved? |
-| 10. Variations | How does the same reasoning solve related problems? |
+1. Understand what the problem is asking.
+2. Define the search space.
+3. Identify the monotonic property or structure that allows elimination.
+4. Understand what the midpoint tells us.
+5. Update the boundaries without losing a possible answer.
+6. Dry-run the algorithm.
+7. State the invariant.
+8. Implement with Python.
+9. Analyse time and space complexity.
+10. Connect the pattern to related problems.
 
-**Reading rule:** Never update a pointer just because a template says so. Be able to explain why the discarded region cannot contain the answer.
+The most important habit is to explain **why the discarded region cannot contain the answer**.
 
 ---
 
-# Part I — Understand binary search
+# Part I — The common binary-search foundation
 
 ## 1. What is Binary Search?
 
-Think of finding a word in a dictionary.
+Think about finding a word in a dictionary.
 
-You do not read every page from the beginning. You open the middle:
+You do not read every page from the beginning. You open a page near the middle:
 
 - If the word you need comes later, discard the earlier pages.
 - If it comes earlier, discard the later pages.
-- Repeat until you find the word or there is no search space left.
+- Repeat until you find the word or there are no pages left to inspect.
 
-This is binary search.
+Binary search applies the same idea to an ordered search space.
 
-### 1.1 Linear search vs Binary Search
+### 1.1 Linear search vs binary search
 
 Suppose:
 
 ```text
-arr = [1, 2, 3, 4, 5, 6, 7, 8]
+nums = [1, 2, 3, 4, 5, 6, 7, 8]
 target = 7
 ```
 
-**Linear search:** inspect elements one by one.
+**Linear search** checks elements one by one:
 
 ```text
 1 → no
@@ -62,72 +61,77 @@ target = 7
 7 → found
 ```
 
-**Binary search:** inspect the middle and repeatedly discard half.
+**Binary search** repeatedly removes approximately half of the candidates:
 
 ```text
 [1, 2, 3, 4, 5, 6, 7, 8]
           mid = 4
-          4 < 7 → search right
+          4 < 7 → keep the right side
 
 [5, 6, 7, 8]
       mid = 6
-      6 < 7 → search right
+      6 < 7 → keep the right side
 
 [7, 8]
   mid = 7 → found
 ```
 
-The key difference is how much work each comparison eliminates.
-
-| Approach | Work per decision | Time |
+| Approach | What one comparison eliminates | Time |
 |---|---|---:|
-| Linear search | Removes one candidate | \(O(n)\) |
-| Binary search | Removes roughly half the candidates | \(O(\log n)\) |
+| Linear search | Usually one candidate | \(O(n)\) |
+| Binary search | Approximately half the candidates | \(O(\log n)\) |
 
-### 1.2 The golden rule: monotonicity
+### 1.2 The real requirement: a way to eliminate a half
 
-Binary search works when the search space has a property that lets us decide which region can be discarded.
+A sorted array is the most familiar binary-search example, but binary search is not limited to sorted arrays.
 
-For a sorted array:
+The search space might be:
 
-```text
-arr[i] < target       arr[i] >= target
-      False      |         True
-```
+- Indices of a sorted array.
+- A numeric answer range, such as a speed or capacity.
+- A range of indices where a condition changes in one direction.
+- A rotated sorted array with useful sorted structure.
+- A partition position in two sorted arrays.
 
-For a minimum-feasible-answer problem:
-
-```text
-answer:       too small       feasible
-                  False  |  True
-```
-
-The important property is that the condition changes in one direction and never changes back.
-
-This is called a **monotonic property**.
-
-### 1.3 The main question to ask
+Ask this question:
 
 > After checking the middle, can I prove that the answer cannot be in one of the two halves?
 
-If yes, binary search may apply.
+If the answer is yes, binary search may apply.
 
-The collection does not always need to be a sorted array. It may be:
+### 1.3 Monotonicity
 
-- A sorted array of values.
-- A sorted answer space.
-- A range of indices with a monotonic condition.
-- A sequence that has a peak or a rotated sorted structure.
+A condition is monotonic when it changes in one direction and does not change back.
+
+For example, in a sorted array:
+
+```text
+nums:       1   3   3   3   5   7
+nums[i]>=3: F   T   T   T   T   T
+                ↑
+             first True
+```
+
+For a minimum feasible speed:
+
+```text
+Speed:       1   2   3   4   5   6   7
+Feasible:    F   F   F   T   T   T   T
+                        ↑
+                  first feasible
+```
+
+The values or answers are different, but the searchable structure is similar: all the false values are on one side, and all the true values are on the other.
 
 ### 1.4 Why is the time complexity \(O(\log n)\)?
 
-Each iteration reduces the search space approximately by half:
+Each iteration approximately halves the search space:
 
 \[
 n,\quad \frac n2,\quad \frac n4,\quad \frac n8,\dots
 \]
 
-After `t` iterations:
+After \(t\) iterations:
 
 \[
 \frac{n}{2^t}\approx 1
@@ -147,108 +151,91 @@ Taking logarithms:
 
 ---
 
-# Part II — Binary Search patterns
+## 2. Our standard coding pattern
 
-## 2. Pattern: Classic Binary Search
-
-### 2.1 Understand the problem
-
-Given a sorted array, find the index of a target value. If it does not exist, return `-1`.
-
-Example:
-
-```text
-arr = [1, 3, 5, 7, 9, 11, 13]
-target = 11
-```
-
-Because the array is sorted, if the middle value is smaller than the target, every value to its left is also too small.
-
-That is the reason we can discard the left half.
-
-### 2.2 Start with the brute-force approach
-
-A linear scan checks each value:
+From now on, use the same two-line structure for every binary-search solution:
 
 ```python
-for i, num in enumerate(nums):
-    if num == target:
-        return i
+left, right = 0, len(nums) - 1
+
+while left <= right:
+    mid = left + (right - left) // 2
 ```
 
-Worst-case time: \(O(n)\).
-
-The array is sorted, so scanning values that are already known to be too small or too large is unnecessary.
-
-### 2.3 Define the search space
-
-Use two pointers:
-
-- `left`: first index still under consideration.
-- `right`: last index still under consideration.
-
-We use a **closed interval**:
-
-\[
-[left,right]
-\]
-
-Initially:
+For a search over indices in `nums`, write the initialization exactly this way:
 
 ```python
-left = 0
-right = len(nums) - 1
+left, right = 0, len(nums) - 1
 ```
 
-The key invariant is:
+Then always use:
 
-> If the target exists, its index must be inside the current interval `[left, right]`.
+`while left <= right:`
 
-### 2.4 What does `mid` tell us?
-
-Calculate:
+The interval is closed / inclusive:
 
 \[
-mid=left+\left\lfloor\frac{right-left}{2}\right\rfloor
+[left,\ right]
 \]
 
-There are three possibilities:
+Both `left` and `right` are valid candidates. When `left == right`, one candidate remains and must still be checked. The search is complete only when `left > right`.
 
-| Comparison | Meaning | Safe update |
-|---|---|---|
-| `nums[mid] == target` | Found the target | Return `mid` |
-| `nums[mid] < target` | Target must be to the right | `left = mid + 1` |
-| `nums[mid] > target` | Target must be to the left | `right = mid - 1` |
+### 2.1 One important clarification: bounds depend on the search space
 
-Why do we use `mid + 1` and `mid - 1`?
+The **loop structure stays the same**, but the initial values must describe the candidates we are actually searching.
 
-Because we have already checked `mid`. If it is not the target, it cannot remain a candidate.
+| What are we searching? | Initialization |
+|---|---|
+| Index in `nums` | `left, right = 0, len(nums) - 1` |
+| Virtual flattened index in a matrix | `left, right = 0, rows * cols - 1` |
+| Column index in a matrix | `left, right = 0, cols - 1` |
+| Numeric answer such as speed | `left, right = minimum_speed, maximum_speed` |
+| Numeric answer such as capacity | `left, right = minimum_capacity, maximum_capacity` |
 
-### 2.5 Walkthrough
+Do not use `len(nums) - 1` for a numeric answer range just to make the code look identical. For example, Koko's answer is an eating speed, not an index into `piles`. Its bounds must be speeds, such as `1` through `max(piles)`.
+
+So the rule is:
+
+> **Same `while left <= right` pattern every time. Use `0` and `len(nums) - 1` whenever the search space is the indices of `nums`; otherwise, initialise the endpoints from the actual answer space.**
+
+
+### 2.2 Why must the condition be `left <= right`?
+
+Consider:
 
 ```text
-arr = [1, 3, 5, 7, 9, 11, 13]
-target = 11
+nums = [10, 20, 30, 40, 50]
+left = 2
+right = 2
 ```
 
-| Iteration | `left` | `right` | `mid` | `arr[mid]` | Decision |
-|---:|---:|---:|---:|---:|---|
-| 1 | 0 | 6 | 3 | 7 | 7 < 11 → `left = 4` |
-| 2 | 4 | 6 | 5 | 11 | Found |
-
-Visual search-space reduction:
+There is still one candidate:
 
 ```text
-Initial:    [1, 3, 5, 7, 9, 11, 13]
-                      ↑ mid = 7
-Discard:    [1, 3, 5, 7]
-
-Remaining:                 [9, 11, 13]
-                                ↑ mid = 11
-Found.
+             30
+              ↑
+          left, right
 ```
 
-### 2.6 Python implementation
+The algorithm must inspect it. That is why equality is included:
+
+`while left <= right:`
+
+The search is finished only when:
+
+```python
+left > right
+```
+
+At that point, the inclusive interval is empty.
+
+### 2.3 Three templates that cover most binary-search problems
+
+We use the same loop condition in all three templates. The difference is what we are trying to find.
+
+#### Template A — Find an exact value
+
+Use this when the question asks whether a target exists.
 
 ```python
 def binary_search(nums: list[int], target: int) -> int:
@@ -259,223 +246,348 @@ def binary_search(nums: list[int], target: int) -> int:
 
         if nums[mid] == target:
             return mid
-
         elif nums[mid] < target:
             left = mid + 1
-
         else:
             right = mid - 1
 
     return -1
 ```
 
-### 2.7 Why `while left <= right`?
+When the midpoint is not the target, it can be discarded.
 
-We are using a closed interval `[left, right]`.
+#### Template B — Find the first position where a condition is true
 
-When `left == right`, there is still one candidate index to inspect. Therefore, the loop must include equality.
-
-When `left > right`, the interval is empty and the target cannot be present.
-
-### 2.8 Why use `left + (right - left) // 2`?
-
-The common expression:
+Use this for lower bound, first occurrence, minimum feasible answer, and similar problems.
 
 ```python
-mid = (left + right) // 2
+def first_true(n: int, condition) -> int:
+    left, right = 0, n - 1
+    ans = n  # Sentinel: no valid index found yet
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        if condition(mid):
+            ans = mid
+            right = mid - 1
+        else:
+            left = mid + 1
+
+    return ans
 ```
 
-can overflow in languages with fixed-width integers when `left + right` is too large.
+Why do we save `mid`?
 
-The alternative:
+When the condition is true, `mid` may be the first true position. We save it, then search the left side for an earlier valid position.
+
+#### Template C — Find the last position where a condition is true
+
+Use this for uppermost feasible values, maximum distance, and similar problems.
 
 ```python
-mid = left + (right - left) // 2
+def last_true(n: int, condition) -> int:
+    left, right = 0, n - 1
+    ans = -1  # Sentinel: no valid index found yet
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        if condition(mid):
+            ans = mid
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return ans
 ```
 
-avoids that addition overflow. Python integers do not have this practical overflow issue, but this is a useful general habit.
+Again, we save `mid` before moving past it.
 
-### 2.9 Complexity
+### 2.4 Why does `ans` make the inclusive convention work?
 
-- **Time:** \(O(\log n)\), because the search interval is halved each iteration.
-- **Extra space:** \(O(1)\), for the iterative implementation.
+Suppose the condition looks like this:
 
-### 2.10 Common mistakes
+```text
+Index:       0   1   2   3   4   5
+Condition:   F   F   T   T   T   T
+                    ↑
+               first True
+```
 
-| Mistake | Why it is wrong |
-|---|---|
-| `left = mid` | May not shrink the interval when `mid == left` |
-| `right = mid` | May not shrink the interval when `mid == right` |
-| Using `left < right` with this exact closed-interval template | Can skip the final remaining candidate |
-| Forgetting `mid` after a failed equality check | Causes an infinite loop in some boundary configurations |
+When we find a true midpoint, we know it is a valid candidate. But there may be an earlier true position.
 
-**Remember:** Classic binary search finds an exact value. Use a closed interval, inspect the middle, and remove the middle when it is not the answer.
+So we:
+
+1. Save the midpoint.
+2. Move `right` to `mid - 1`.
+3. Continue searching for an earlier true position.
+4. Return the best saved candidate.
+
+The same logic works in the opposite direction for the last true position.
+
+### 2.5 The rules to remember
+
+| Goal | When the condition succeeds | When it fails | Saved answer |
+|---|---|---|---|
+| Exact value | Return immediately | Discard the midpoint and wrong half | Not needed |
+| First true | `ans = mid`, then `right = mid - 1` | `left = mid + 1` | Smallest valid index |
+| Last true | `ans = mid`, then `left = mid + 1` | `right = mid - 1` | Largest valid index |
+
+**Our convention:** Every binary-search implementation in these notes uses `while left <= right`. Boundary searches use `ans` so that a candidate is not lost when the interval moves past it.
 
 ---
 
-## 3. Pattern: Lower Bound and Upper Bound
+# Part II — Core binary-search patterns
+
+## 3. Pattern: Classic Binary Search
 
 ### 3.1 Understand the problem
 
-Sometimes we do not want to find just any occurrence of a target.
-
-We want a **boundary**:
-
-- First occurrence.
-- Last occurrence.
-- First position where a value can be inserted.
-- Count of occurrences.
-- Floor or ceiling in a sorted array.
+Given a sorted array, find the index of a target value. If it does not exist, return `-1`.
 
 Example:
 
 ```text
-arr = [1, 3, 3, 3, 5, 7]
+nums = [1, 3, 5, 7, 9, 11, 13]
+target = 11
+```
+
+Because the array is sorted, if the middle value is smaller than the target, every value to its left is also too small.
+
+That is why the left part can be discarded.
+
+### 3.2 Brute-force approach
+
+```python
+def linear_search(nums: list[int], target: int) -> int:
+    for i, num in enumerate(nums):
+        if num == target:
+            return i
+
+    return -1
+```
+
+- Time: \(O(n)\)
+- Extra space: \(O(1)\)
+
+The sorted order gives us a way to eliminate multiple elements at once.
+
+### 3.3 Define the search space
+
+Use a closed interval:
+
+```python
+left, right = 0, len(nums) - 1
+```
+
+- `left`: first index still under consideration.
+- `right`: last index still under consideration.
+
+Invariant:
+
+> If the target exists, its index must be inside `[left, right]`.
+
+### 3.4 What does `mid` tell us?
+
+\[
+mid=left+\left\lfloor\frac{right-left}{2}\right\rfloor
+\]
+
+| Comparison | Meaning | Safe update |
+|---|---|---|
+| `nums[mid] == target` | Found the target | Return `mid` |
+| `nums[mid] < target` | Target must be to the right | `left = mid + 1` |
+| `nums[mid] > target` | Target must be to the left | `right = mid - 1` |
+
+We use `mid + 1` and `mid - 1` because `mid` has already been checked and is not the target.
+
+### 3.5 Dry run
+
+```text
+nums = [1, 3, 5, 7, 9, 11, 13]
+target = 11
+```
+
+| Iteration | `left` | `right` | `mid` | `nums[mid]` | Decision |
+|---:|---:|---:|---:|---:|---|
+| 1 | 0 | 6 | 3 | 7 | `7 < 11`, so `left = 4` |
+| 2 | 4 | 6 | 5 | 11 | Found |
+
+### 3.6 Python implementation
+
+```python
+def binary_search(nums: list[int], target: int) -> int:
+    left, right = 0, len(nums) - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        if nums[mid] == target:
+            return mid
+        elif nums[mid] < target:
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return -1
+```
+
+### 3.7 Why does this terminate?
+
+Every unsuccessful comparison removes `mid` and at least one side of the interval:
+
+- Move right: `left = mid + 1`.
+- Move left: `right = mid - 1`.
+
+Eventually `left > right`, meaning no candidates remain.
+
+### 3.8 Complexity
+
+- Time: \(O(\log n)\)
+- Extra space: \(O(1)\)
+
+### 3.9 Common mistakes
+
+| Mistake | Why it is wrong |
+|---|---|
+| `left = mid` | Can leave the interval unchanged |
+| `right = mid` | Can leave the interval unchanged |
+| Forgetting to move past `mid` | Can cause an infinite loop |
+| Using a loop that excludes the one-element interval | Can skip the final candidate |
+
+---
+
+## 4. Pattern: Lower Bound and Upper Bound
+
+### 4.1 Understand the problem
+
+Sometimes we do not want any occurrence of a target. We want a specific boundary.
+
+For example:
+
+```text
+nums = [1, 3, 3, 3, 5, 7]
 target = 3
 ```
 
-Classic binary search may return index `2`, `3`, or `1` depending on the implementation and data. But if the question asks for the first `3`, we need a boundary search.
+Possible questions:
 
-### 3.2 The key idea: find the first position where a condition becomes true
+- Where does the target first appear?
+- Where does the target stop appearing?
+- Where should the target be inserted?
+- How many times does the target occur?
+- What is the floor or ceiling?
 
-For a sorted array and target `3`:
+Classic binary search may return any matching `3`. Boundary search must find the correct position.
 
-Condition:
+### 4.2 Lower bound
+
+**Lower bound** is the first index where:
 
 ```python
-nums[i] >= 3
+nums[i] >= target
 ```
 
-The condition across the array is:
+For target `3`:
 
 ```text
 Value:       1   3   3   3   5   7
 Condition:   F   T   T   T   T   T
-                  ↑
-             first True
+                 ↑
+             lower bound
 ```
 
-The lower bound is the first index where `nums[i] >= target`.
+### 4.3 Upper bound
 
-Upper bound uses a slightly different condition:
+**Upper bound** is the first index where:
 
 ```python
-nums[i] > 3
+nums[i] > target
 ```
+
+For target `3`:
 
 ```text
 Value:       1   3   3   3   5   7
 Condition:   F   F   F   F   T   T
-                          ↑
-                     first True
+                         ↑
+                     upper bound
 ```
 
-### 3.3 Definitions
-
-| Boundary | Meaning |
-|---|---|
-| Lower bound | First index where `nums[i] >= target` |
-| Upper bound | First index where `nums[i] > target` |
-
-Both are **first-true binary searches**.
-
-### 3.4 Why use a half-open interval `[left, right)`?
-
-For boundary search, it is convenient to use:
-
-```python
-left = 0
-right = len(nums)
-```
-
-The interval includes `left` but excludes `right`.
-
-This allows `right = len(nums)` to represent the boundary after the final element. That is useful when the target is larger than every array value.
-
-The loop is:
-
-```python
-while left < right:
-```
-
-At each step:
-
-- If the condition is true at `mid`, the first true position is at `mid` or to its left: `right = mid`.
-- If the condition is false at `mid`, the first true position must be to its right: `left = mid + 1`.
-
-Notice that we do **not** use `mid - 1`. We are keeping a boundary, not searching for an exact value.
-
-### 3.5 Lower bound walkthrough
-
-```text
-arr = [1, 3, 3, 3, 5, 7]
-target = 3
-```
-
-Search condition:
-
-```python
-arr[mid] >= target
-```
-
-| Iteration | `left` | `right` | `mid` | `arr[mid]` | Is `>= 3`? | Update |
-|---:|---:|---:|---:|---:|---|---|
-| 1 | 0 | 6 | 3 | 3 | True | `right = 3` |
-| 2 | 0 | 3 | 1 | 3 | True | `right = 1` |
-| 3 | 0 | 1 | 0 | 1 | False | `left = 1` |
-
-Now `left == right == 1`.
-
-Lower bound:
-
-\[
-\boxed{1}
-\]
-
-### 3.6 Python implementation — lower bound
+### 4.4 Lower bound using `while left <= right`
 
 ```python
 def lower_bound(nums: list[int], target: int) -> int:
-    left, right = 0, len(nums)
+    left, right = 0, len(nums) - 1
+    ans = len(nums)
 
-    while left < right:
+    while left <= right:
         mid = left + (right - left) // 2
 
         if nums[mid] >= target:
-            right = mid
+            ans = mid
+            right = mid - 1
         else:
             left = mid + 1
 
-    return left
+    return ans
 ```
 
-The returned index can be `len(nums)` when every element is smaller than the target.
+Why initialize `ans = len(nums)`?
 
-### 3.7 Upper bound
+If every element is smaller than the target, no array index satisfies the condition. Returning `len(nums)` represents the insertion position after the final element.
 
-The only change is the condition:
+### 4.5 Lower-bound dry run
 
-- Lower bound: `nums[mid] >= target`
-- Upper bound: `nums[mid] > target`
+```text
+nums = [1, 3, 3, 3, 5, 7]
+target = 3
+```
+
+| Iteration | `left` | `right` | `mid` | Value | `>= target`? | Update |
+|---:|---:|---:|---:|---:|---|---|
+| 1 | 0 | 5 | 2 | 3 | Yes | Save 2; move `right = 1` |
+| 2 | 0 | 1 | 0 | 1 | No | `left = 1` |
+| 3 | 1 | 1 | 1 | 3 | Yes | Save 1; move `right = 0` |
+
+Now `left = 1` and `right = 0`. The search is complete.
+
+\[
+\boxed{lower\_bound(3)=1}
+\]
+
+### 4.6 Upper bound using the same convention
+
+Only the condition changes.
 
 ```python
 def upper_bound(nums: list[int], target: int) -> int:
-    left, right = 0, len(nums)
+    left, right = 0, len(nums) - 1
+    ans = len(nums)
 
-    while left < right:
+    while left <= right:
         mid = left + (right - left) // 2
 
         if nums[mid] > target:
-            right = mid
+            ans = mid
+            right = mid - 1
         else:
             left = mid + 1
 
-    return left
+    return ans
 ```
 
-### 3.8 Count occurrences
+For the example:
 
-All occurrences of a target occupy the range:
+```text
+lower_bound(3) = 1
+upper_bound(3) = 4
+```
+
+### 4.7 Count occurrences
+
+All occurrences of the target lie in:
 
 ```text
 [lower_bound(target), upper_bound(target))
@@ -484,24 +596,22 @@ All occurrences of a target occupy the range:
 Therefore:
 
 \[
-\boxed{
-count(target)=upperBound(target)-lowerBound(target)
-}
+\boxed{count(target)=upper\_bound(target)-lower\_bound(target)}
 \]
 
 For the example:
 
-```text
-lower_bound(3) = 1
-upper_bound(3) = 4
+\[
+4-1=3
+\]
 
-count = 4 - 1 = 3
-```
-
-### 3.9 First and last occurrence
+### 4.8 First and last occurrence
 
 ```python
-def first_last_position(nums: list[int], target: int) -> tuple[int, int]:
+def first_last_position(
+    nums: list[int],
+    target: int
+) -> tuple[int, int]:
     first = lower_bound(nums, target)
 
     if first == len(nums) or nums[first] != target:
@@ -511,56 +621,70 @@ def first_last_position(nums: list[int], target: int) -> tuple[int, int]:
     return first, last
 ```
 
-Why subtract `1` from upper bound?
+Why subtract one from upper bound?
 
-Upper bound is the first position strictly greater than the target. The last occurrence is immediately before that position.
+Upper bound points to the first position strictly greater than the target. The last occurrence is the position immediately before it.
 
-### 3.10 Floor and ceil
+### 4.9 Search Insert Position
+
+Search Insert Position asks for the first position where `nums[i] >= target`.
+
+That is exactly lower bound:
+
+```python
+def search_insert(nums: list[int], target: int) -> int:
+    return lower_bound(nums, target)
+```
+
+### 4.10 Floor and ceiling
 
 For a sorted array:
 
-- **Ceil:** smallest value greater than or equal to target → value at lower bound, if it exists.
-- **Floor:** largest value less than or equal to target → value just before upper bound, if it exists.
+- **Ceil:** smallest value greater than or equal to target.
+- **Floor:** largest value less than or equal to target.
 
-| Operation | Boundary idea |
+```python
+def ceil_value(nums: list[int], target: int):
+    idx = lower_bound(nums, target)
+
+    if idx == len(nums):
+        return None
+
+    return nums[idx]
+
+
+def floor_value(nums: list[int], target: int):
+    idx = upper_bound(nums, target) - 1
+
+    if idx < 0:
+        return None
+
+    return nums[idx]
+```
+
+### 4.11 Complexity
+
+Each boundary search takes:
+
+- Time: \(O(\log n)\)
+- Extra space: \(O(1)\)
+
+### 4.12 Remember the distinction
+
+| Classic search | Boundary search |
 |---|---|
-| Ceil | `lower_bound(target)` |
-| Floor | `upper_bound(target) - 1` |
-
-Always check that the returned index is within array bounds.
-
-### 3.11 The invariant
-
-> The first true boundary always remains inside the current half-open interval `[left, right]`.
-
-At termination, `left == right`, so the interval has collapsed to the first true position (or `n` if no true position exists).
-
-### 3.12 Complexity
-
-- **Time:** \(O(\log n)\)
-- **Extra space:** \(O(1)\)
-
-### 3.13 The important difference: exact search vs boundary search
-
-| Classic Binary Search | Lower / Upper Bound |
-|---|---|
-| Finds any exact occurrence | Finds a specific boundary |
-| Stops when equality is found | Does not stop on a match |
-| Closed interval `[left, right]` | Commonly half-open `[left, right)` |
-| `left <= right` | `left < right` |
-| On equality, return | On condition true, preserve `mid` as a boundary candidate |
-
-**Remember:** Lower and upper bound are not “classic binary search with a small tweak.” They solve a different question: find the first position where a monotonic condition becomes true.
+| Finds an exact value | Finds a specific boundary |
+| Returns as soon as equality is found | Continues after finding a valid candidate |
+| Does not need an `ans` variable | Saves the best candidate in `ans` |
+| Uses `left <= right` | Uses `left <= right` |
 
 ---
 
-## 4. Pattern: Binary Search in a Rotated Sorted Array
+## 5. Pattern: Search in a Rotated Sorted Array
 
-### 4.1 Understand the problem
+### 5.1 Understand the problem
 
-A sorted array is rotated at some pivot.
-
-Example:
+A sorted array is rotated around a pivot.
 
 ```text
 Original:
@@ -570,81 +694,51 @@ Rotated:
 [6, 7, 9, 1, 2, 4, 5]
 ```
 
-The entire array is no longer sorted, so classic binary search cannot be applied directly.
+The entire array is no longer sorted, so ordinary binary search cannot be applied directly.
 
 But there is still useful structure:
 
-> At every midpoint, at least one of the two halves is sorted (assuming distinct values).
+> With distinct values, at least one of the two halves around the midpoint is sorted.
 
-That lets us decide which half may contain the target.
+### 5.2 Identify the sorted half
 
-### 4.2 Find the sorted half
-
-Consider:
+For:
 
 ```text
-arr = [6, 7, 9, 1, 2, 4, 5]
+nums = [6, 7, 9, 1, 2, 4, 5]
 ```
 
 At `mid = 3`:
 
 ```text
-left half:  [6, 7, 9]
-right half: [1, 2, 4, 5]
+Left half:   [6, 7, 9]
+Right half:  [1, 2, 4, 5]
 ```
 
 The right half is sorted.
 
-If the target lies inside the value range of that sorted half, search there. Otherwise, search the other half.
+If the target lies within the value range of the sorted half, search there. Otherwise, search the other half.
 
-### 4.3 How do we identify the sorted half?
+### 5.3 How to identify the sorted half
 
-For a rotated sorted array with distinct values:
+For distinct values:
 
 - If `nums[left] <= nums[mid]`, the left half is sorted.
 - Otherwise, the right half is sorted.
 
-Why?
-
-The rotation creates one break in ascending order. The midpoint cannot make both halves unsorted at the same time.
-
-### 4.4 How do we know whether the target is inside the sorted half?
-
-Suppose the left half is sorted:
-
-```text
-[6, 7, 9]
-```
-
-The target is inside it only when:
+If the left half is sorted, the target belongs there when:
 
 \[
 nums[left]\leq target<nums[mid]
 \]
 
-If that is true, keep the left half. Otherwise, the target must be in the other half.
-
-If the right half is sorted:
+If the right half is sorted, the target belongs there when:
 
 \[
 nums[mid]<target\leq nums[right]
 \]
 
-If true, keep the right half. Otherwise, keep the left.
-
-### 4.5 Walkthrough
-
-```text
-arr = [6, 7, 9, 1, 2, 4, 5]
-target = 4
-```
-
-| Iteration | `left` | `right` | `mid` | `arr[mid]` | Sorted half / decision |
-|---:|---:|---:|---:|---:|---|
-| 1 | 0 | 6 | 3 | 1 | Right half `[1, 2, 4, 5]` is sorted; target 4 is inside it → `left = 4` |
-| 2 | 4 | 6 | 5 | 4 | Target found at index 5 |
-
-### 4.6 Python implementation — distinct values
+### 5.4 Implementation for distinct values
 
 ```python
 def search_rotated(nums: list[int], target: int) -> int:
@@ -673,41 +767,113 @@ def search_rotated(nums: list[int], target: int) -> int:
     return -1
 ```
 
-### 4.7 What if duplicates are allowed?
+### 5.5 Dry run
 
-Duplicates can make it impossible to identify which half is sorted by comparing only the endpoints.
+```text
+nums = [6, 7, 9, 1, 2, 4, 5]
+target = 4
+```
+
+| Iteration | `left` | `right` | `mid` | Value | Reason | Update |
+|---:|---:|---:|---:|---:|---|---|
+| 1 | 0 | 6 | 3 | 1 | Right side is sorted; 4 lies there | `left = 4` |
+| 2 | 4 | 6 | 5 | 4 | Target found | Return 5 |
+
+### 5.6 What if duplicates are allowed?
+
+Duplicates can make it impossible to identify the sorted half.
 
 Example:
 
 ```text
-[3, 1, 3, 3, 3]
+nums = [3, 1, 3, 3, 3]
 ```
 
-If:
+When:
 
 ```python
 nums[left] == nums[mid] == nums[right]
 ```
 
-we cannot determine which half is sorted from those values.
+the endpoints do not reveal which half is sorted.
 
-A safe adjustment is to shrink both ends:
+In this situation, safely remove the two equal endpoints:
 
 ```python
 left += 1
 right -= 1
 ```
 
-This may degrade the worst-case time complexity to \(O(n)\), because many equal values can prevent us from eliminating half the search space.
+### 5.7 Implementation with duplicates
 
-### 4.8 Find minimum in a rotated sorted array
+```python
+def search_rotated_with_duplicates(
+    nums: list[int],
+    target: int
+) -> bool:
+    left, right = 0, len(nums) - 1
 
-A related problem asks for the minimum value.
+    while left <= right:
+        mid = left + (right - left) // 2
 
-The key observation:
+        if nums[mid] == target:
+            return True
+
+        # Cannot identify the sorted half.
+        if nums[left] == nums[mid] == nums[right]:
+            left += 1
+            right -= 1
+            continue
+
+        # Left half is sorted.
+        if nums[left] <= nums[mid]:
+            if nums[left] <= target < nums[mid]:
+                right = mid - 1
+            else:
+                left = mid + 1
+
+        # Right half is sorted.
+        else:
+            if nums[mid] < target <= nums[right]:
+                left = mid + 1
+            else:
+                right = mid - 1
+
+    return False
+```
+
+With many duplicates, the worst-case time can degrade to \(O(n)\), because an iteration may remove only one element from each side.
+
+### 5.8 Complexity
+
+- Distinct values: \(O(\log n)\) time.
+- Duplicates: worst-case \(O(n)\) time.
+- Extra space: \(O(1)\).
+
+---
+
+## 6. Pattern: Find Minimum in a Rotated Sorted Array
+
+### 6.1 Understand the problem
+
+Example:
+
+```text
+nums = [4, 5, 6, 7, 0, 1, 2]
+```
+
+The minimum is `0`.
+
+The key observation is the relationship between the midpoint and the rightmost value.
 
 - If `nums[mid] > nums[right]`, the minimum must be to the right of `mid`.
-- Otherwise, the minimum is at `mid` or to its left.
+- If `nums[mid] <= nums[right]`, `mid` may be the minimum, or the minimum may be to its left.
+
+### 6.2 Use an answer variable
+
+When `nums[mid] <= nums[right]`, save `mid` as a candidate and continue searching left.
+
+When `nums[mid] > nums[right]`, discard the left side through `mid`.
 
 ```python
 def find_min_rotated(nums: list[int]) -> int:
@@ -715,72 +881,114 @@ def find_min_rotated(nums: list[int]) -> int:
         raise ValueError("Array must not be empty")
 
     left, right = 0, len(nums) - 1
+    ans = len(nums) - 1
 
-    while left < right:
+    while left <= right:
         mid = left + (right - left) // 2
 
         if nums[mid] > nums[right]:
             left = mid + 1
         else:
-            right = mid
+            ans = mid
+            right = mid - 1
 
-    return nums[left]
+    return nums[ans]
 ```
 
-The loop uses `left < right` because we are narrowing the interval until one candidate remains. We use `right = mid` because `mid` may itself be the minimum.
+This version assumes distinct values, as in the classic minimum-in-rotated-array problem.
 
-### 4.9 Find the rotation count
+### 6.3 Why save `mid`?
 
-For a rotated strictly increasing array, the index of the minimum element is the number of right rotations.
+If `nums[mid] <= nums[right]`, the minimum could be at `mid`.
 
-For example:
+If we simply move `right = mid - 1`, we would discard that candidate. Saving its index first ensures it is not lost.
 
-```text
-[6, 7, 9, 1, 2, 4, 5]
+### 6.4 Rotation count
+
+For a strictly increasing array rotated to the right, the index of the minimum is the number of right rotations.
+
+```python
+def rotation_count(nums: list[int]) -> int:
+    if not nums:
+        raise ValueError("Array must not be empty")
+
+    left, right = 0, len(nums) - 1
+    ans = len(nums) - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        if nums[mid] > nums[right]:
+            left = mid + 1
+        else:
+            ans = mid
+            right = mid - 1
+
+    return ans
 ```
 
-The minimum `1` is at index `3`, so the array was rotated three positions to the right.
+### 6.5 Complexity
 
-### 4.10 Complexity
+- Time: \(O(\log n)\) for distinct values.
+- Extra space: \(O(1)\).
 
-For distinct values:
+### 6.6 Duplicates
 
-- **Time:** \(O(\log n)\)
-- **Extra space:** \(O(1)\)
+When duplicates are permitted, equal values at `mid` and `right` may hide the rotation pivot. One safe approach is to shrink `right` by one when they are equal. This can degrade to \(O(n)\).
 
-With duplicates, worst-case time may become \(O(n)\).
+```python
+def find_min_rotated_with_duplicates(nums: list[int]) -> int:
+    if not nums:
+        raise ValueError("Array must not be empty")
 
-### 4.11 The invariant
+    left, right = 0, len(nums) - 1
+    ans = float("inf")
 
-> At every iteration, the target (if present) remains inside the current search interval. At least one half is sorted when values are distinct.
+    while left <= right:
+        # If the remaining interval is sorted, its first value is smallest.
+        if nums[left] < nums[right]:
+            ans = min(ans, nums[left])
+            break
 
-**Remember:** First identify the sorted half. Then use its value range to decide whether the target belongs there.
+        mid = left + (right - left) // 2
+
+        if nums[mid] > nums[right]:
+            left = mid + 1
+        elif nums[mid] < nums[right]:
+            ans = min(ans, nums[mid])
+            right = mid - 1
+        else:
+            ans = min(ans, nums[mid])
+            right -= 1
+
+    return int(ans)
+```
 
 ---
 
-## 5. Pattern: Binary Search on Answer
+# Part III — Binary Search on Answer
 
-### 5.1 Understand the problem
+## 7. Pattern: Binary Search on Answer
 
-Sometimes the array is not sorted, but the answer itself lies inside a numeric range.
+### 7.1 Understand the idea
+
+Sometimes the input array is not sorted, but the answer lies inside a numeric range.
 
 Examples:
 
 - Minimum eating speed.
 - Minimum shipping capacity.
-- Allocate books while minimising the maximum pages per student.
-- Aggressive Cows while maximising the minimum distance.
-- Split Array Largest Sum.
+- Minimum maximum pages per student.
+- Maximum minimum distance between cows.
+- Minimum possible largest subarray sum.
 
-Instead of searching for a value in the input array, we search for the optimal answer.
-
-### 5.2 The key question
+Instead of searching for a value in the input, we search for the optimal answer.
 
 Ask:
 
 > If I guess an answer `x`, can I write a function that tells me whether `x` is feasible?
 
-Call it:
+For example:
 
 ```python
 can_achieve(x)
@@ -790,53 +998,86 @@ Then ask:
 
 > If `x` is feasible, are larger or smaller values also feasible?
 
-If feasibility changes in only one direction, it is monotonic, and binary search can find the boundary.
+If the answer is monotonic, binary search can locate the boundary.
 
-### 5.3 Two common monotonic shapes
+### 7.2 Two monotonic patterns
 
 **Find the minimum feasible answer:**
 
 ```text
-Answer:       1  2  3  4  5  6  7  8
-Feasible:     F  F  F  T  T  T  T  T
-                     ↑
-                first True
+Answer:       1   2   3   4   5   6   7
+Feasible:     F   F   F   T   T   T   T
+                          ↑
+                    first True
 ```
 
-- Too small → infeasible.
-- Large enough → feasible.
-- We need the first `True`.
+When an answer is feasible, smaller answers may still be feasible, so save it and search left.
 
 **Find the maximum feasible answer:**
 
 ```text
-Answer:       1  2  3  4  5  6  7  8
-Feasible:     T  T  T  T  F  F  F  F
-                        ↑
-                 last True
+Answer:       1   2   3   4   5   6   7
+Feasible:     T   T   T   T   F   F   F
+                          ↑
+                     last True
 ```
 
-- Small enough → feasible.
-- Too large → infeasible.
-- We need the last `True`.
+When an answer is feasible, larger answers may still be feasible, so save it and search right.
 
-### 5.4 Example: Koko Eating Bananas
+### 7.3 Generic template: minimum feasible answer
 
-Problem:
+```python
+def minimum_feasible_answer(low: int, high: int) -> int:
+    ans = -1
+
+    while low <= high:
+        mid = low + (high - low) // 2
+
+        if can_achieve(mid):
+            ans = mid
+            high = mid - 1
+        else:
+            low = mid + 1
+
+    return ans
+```
+
+### 7.4 Generic template: maximum feasible answer
+
+```python
+def maximum_feasible_answer(low: int, high: int) -> int:
+    ans = -1
+
+    while low <= high:
+        mid = low + (high - low) // 2
+
+        if can_achieve(mid):
+            ans = mid
+            low = mid + 1
+        else:
+            high = mid - 1
+
+    return ans
+```
+
+The variable names `low` and `high` play the same role as `left` and `right`. The important part is that both endpoints are included and the loop uses `<=`.
+
+---
+
+## 8. Example: Koko Eating Bananas
+
+### 8.1 Understand the problem
 
 ```text
 piles = [3, 6, 7, 11]
-h = 8 hours
+h = 8
 ```
 
 Koko eats at a fixed speed `k` bananas per hour.
 
-For each pile:
+If a pile contains 11 bananas and the speed is 4, she needs 3 hours for that pile. A partially eaten pile still consumes a full hour.
 
-- If the pile contains 11 bananas and speed is 4, she needs 3 hours.
-- A partially eaten pile still consumes a full hour.
-
-Hours for one pile:
+Hours needed for one pile:
 
 \[
 \left\lceil\frac{pile}{k}\right\rceil
@@ -848,56 +1089,45 @@ Total hours:
 hours(k)=\sum_{pile\in piles}\left\lceil\frac{pile}{k}\right\rceil
 \]
 
-We need the **minimum speed** for which total hours are at most `h`.
+We need the minimum speed for which:
 
-### 5.5 Why is feasibility monotonic?
+\[
+hours(k)\leq h
+\]
 
-Suppose speed `k = 4` is feasible.
+### 8.2 Why is feasibility monotonic?
 
-Then speed `5`, `6`, and larger speeds are also feasible, because eating faster cannot increase the number of hours required.
+If speed `k = 4` is feasible, speed 5, 6, and higher are also feasible.
 
-So the answer space looks like:
-
-```text
-Speed:       1  2  3  4  5  6  7  8  9  10 11
-Feasible:    F  F  F  T  T  T  T  T  T   T  T
-                      ↑
-                 minimum speed
-```
-
-We are searching for the first feasible speed.
-
-### 5.6 Define the answer range
-
-Minimum possible speed:
+Eating faster cannot increase the number of hours required.
 
 ```text
-1
+Speed:       1   2   3   4   5   6   7   8   9  10  11
+Feasible:    F   F   F   T   T   T   T   T   T   T   T
+                        ↑
+                 minimum feasible speed
 ```
 
-Maximum useful speed:
+### 8.3 Define the answer range
 
-```text
-max(piles)
-```
+- Minimum possible speed: `1`.
+- Maximum useful speed: `max(piles)`.
 
-Why is `max(piles)` sufficient? At that speed, the largest pile can be finished in one hour, so every non-empty pile takes one hour.
+At the maximum speed, each non-empty pile takes one hour.
 
 ```python
 left = 1
 right = max(piles)
 ```
 
-### 5.7 Build the feasibility function
+### 8.4 Build the feasibility function
 
-For a guessed speed `k`, calculate the required hours.
-
-Instead of using floating-point `ceil`, use integer arithmetic:
+For a guessed speed `k`:
 
 \[
 \left\lceil\frac{x}{k}\right\rceil
 =
-\frac{x+k-1}{k}\text{ using integer division}
+\left\lfloor\frac{x+k-1}{k}\right\rfloor
 \]
 
 In Python:
@@ -906,13 +1136,9 @@ In Python:
 hours = (pile + k - 1) // k
 ```
 
-The speed is feasible when:
+The speed is feasible when total hours are at most `h`.
 
-```python
-total_hours <= h
-```
-
-### 5.8 Walkthrough
+### 8.5 Dry run
 
 ```text
 piles = [3, 6, 7, 11]
@@ -920,18 +1146,25 @@ h = 8
 search speed = [1..11]
 ```
 
-| Speed | Hours required | Feasible? | Decision |
-|---:|---:|---|---|
-| 6 | 1 + 1 + 2 + 2 = 6 | Yes | Try smaller speed |
-| 3 | 1 + 2 + 3 + 4 = 10 | No | Need faster speed |
-| 5 | 1 + 2 + 2 + 3 = 8 | Yes | Try smaller speed |
-| 4 | 1 + 2 + 2 + 3 = 8 | Yes | Try smaller speed |
-| — | — | — | Minimum feasible speed = 4 |
+| Speed | Hours required | Feasible? |
+|---:|---:|---|
+| 6 | 1 + 1 + 2 + 2 = 6 | Yes |
+| 3 | 1 + 2 + 3 + 4 = 10 | No |
+| 5 | 1 + 2 + 2 + 3 = 8 | Yes |
+| 4 | 1 + 2 + 2 + 3 = 8 | Yes |
 
-### 5.9 Python implementation
+The minimum feasible speed is `4`.
+
+### 8.6 Python implementation using `while left <= right`
 
 ```python
 def min_eating_speed(piles: list[int], h: int) -> int:
+    if not piles:
+        raise ValueError("Piles must not be empty")
+
+    if h < len(piles):
+        raise ValueError("It is impossible to finish within h hours")
+
     def can_finish(speed: int) -> bool:
         hours = 0
 
@@ -945,141 +1178,356 @@ def min_eating_speed(piles: list[int], h: int) -> int:
 
     left = 1
     right = max(piles)
+    ans = right
 
-    while left < right:
+    while left <= right:
         mid = left + (right - left) // 2
 
         if can_finish(mid):
-            right = mid
+            ans = mid
+            right = mid - 1
         else:
             left = mid + 1
 
-    return left
+    return ans
 ```
 
-### 5.10 Why does this use `right = mid` when feasible?
+### 8.7 Why do we use `right = mid - 1` when feasible?
 
-We need the **minimum feasible speed**.
+We need the **minimum** feasible speed.
 
-If `mid` is feasible, the answer could be `mid` or something smaller. We must keep `mid` as a candidate:
+If `mid` is feasible:
+
+- It is a valid answer.
+- A smaller speed might also be feasible.
+- Save `mid`.
+- Continue searching left.
 
 ```python
-right = mid
+ans = mid
+right = mid - 1
 ```
 
-If `mid` is infeasible, all smaller speeds are also infeasible. We can discard them:
+If `mid` is infeasible, every smaller speed is also infeasible. Search right:
 
 ```python
 left = mid + 1
 ```
 
-At termination, `left == right`, which is the first feasible value.
+### 8.8 Complexity
 
-### 5.11 Example: Ship Packages Within D Days
+Let:
 
-We need the minimum ship capacity that can transport all packages within `days`.
+- `n` be the number of piles.
+- `R = max(piles)` be the answer range size.
 
-Search range:
+One feasibility check costs \(O(n)\).
 
-- Minimum capacity = largest single package.
-- Maximum capacity = sum of all package weights.
+The total complexity is:
 
-Feasibility check:
+\[
+\boxed{O(n\log R)}
+\]
 
-- Scan packages in order.
-- Add each package to the current day's load if it fits.
-- Otherwise, start a new day.
-- Capacity is feasible if required days are at most the allowed number.
+Extra space: \(O(1)\).
 
-This creates the same first-true pattern:
+---
 
-```text
-Capacity:     too small ... feasible ... larger
-Feasible:          F F F T T T T T
+## 9. Example: Ship Packages Within D Days
+
+### 9.1 Understand the problem
+
+Given package weights in their original order, find the minimum ship capacity required to ship all packages within `days`.
+
+The order cannot be changed.
+
+### 9.2 Define the answer range
+
+The ship must be able to carry the heaviest package:
+
+\[
+left=\max(weights)
+\]
+
+It can always ship all packages in one day if its capacity is the sum:
+
+\[
+right=\sum weights
+\]
+
+### 9.3 Feasibility function
+
+For a guessed capacity:
+
+1. Start with one day and an empty load.
+2. Add the next package if it fits.
+3. Otherwise, start a new day.
+4. If the number of days exceeds the allowed number, the capacity is infeasible.
+
+### 9.4 Python implementation
+
+```python
+def ship_within_days(weights: list[int], days: int) -> int:
+    if not weights:
+        raise ValueError("Weights must not be empty")
+
+    def can_ship(capacity: int) -> bool:
+        used_days = 1
+        current_load = 0
+
+        for weight in weights:
+            if current_load + weight > capacity:
+                used_days += 1
+                current_load = weight
+            else:
+                current_load += weight
+
+            if used_days > days:
+                return False
+
+        return True
+
+    left = max(weights)
+    right = sum(weights)
+    ans = right
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        if can_ship(mid):
+            ans = mid
+            right = mid - 1
+        else:
+            left = mid + 1
+
+    return ans
 ```
 
-### 5.12 Maximise the minimum: Aggressive Cows
+### 9.5 Why does this work?
 
-Not every answer-space problem searches for first `True`.
+If a capacity is feasible, any larger capacity is also feasible. Increasing capacity cannot force us to use more days.
 
-Suppose we place cows in stalls and want to maximise the minimum distance between any two cows.
+Therefore, feasibility follows:
+
+```text
+Too small capacity → False
+Large enough       → True
+```
+
+We search for the first true value.
+
+### 9.6 Complexity
+
+- Feasibility check: \(O(n)\).
+- Binary search: \(O(\log(\sum weights))\).
+- Total: \(O(n\log(\sum weights))\).
+- Extra space: \(O(1)\).
+
+---
+
+## 10. Example: Allocate Books / Split Array Largest Sum
+
+### 10.1 Understand the problem
+
+Given an array of non-negative page counts, divide it into contiguous groups while minimising the maximum sum assigned to any group.
+
+For book allocation, each student gets a contiguous sequence of books and each book must be assigned exactly once.
+
+The goal is:
+
+\[
+\min \left(\max(\text{pages assigned to one student})\right)
+\]
+
+### 10.2 Define the answer range
+
+- Minimum possible maximum load: `max(books)`.
+- Maximum possible maximum load: `sum(books)`.
+
+### 10.3 Feasibility function
+
+For a guessed page limit:
+
+- Greedily place books into the current student's allocation.
+- If the next book exceeds the limit, assign it to a new student.
+- Count the students required.
+- The limit is feasible when the required students are at most the allowed students.
+
+### 10.4 Python implementation
+
+```python
+def allocate_books(books: list[int], students: int) -> int:
+    if not books or students <= 0:
+        return -1
+
+    if students > len(books):
+        return -1
+
+    def can_allocate(limit: int) -> bool:
+        used_students = 1
+        current_pages = 0
+
+        for pages in books:
+            if current_pages + pages > limit:
+                used_students += 1
+                current_pages = pages
+            else:
+                current_pages += pages
+
+            if used_students > students:
+                return False
+
+        return True
+
+    left = max(books)
+    right = sum(books)
+    ans = right
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        if can_allocate(mid):
+            ans = mid
+            right = mid - 1
+        else:
+            left = mid + 1
+
+    return ans
+```
+
+### 10.5 Why is greedy used inside the feasibility function?
+
+For a fixed maximum page limit, placing as many consecutive books as possible with the current student minimises the number of students required.
+
+If even this greedy allocation needs too many students, no valid allocation can fit within the limit.
+
+### 10.6 Related problems
+
+The same structure appears in:
+
+- Book Allocation.
+- Painter's Partition.
+- Split Array Largest Sum.
+
+The feasibility function changes slightly, but the outer binary search is the same.
+
+---
+
+## 11. Example: Aggressive Cows — Maximise the Minimum Distance
+
+### 11.1 Understand the problem
+
+Given stall positions, place `cows` cows so that the minimum distance between any two placed cows is as large as possible.
+
+This is a **maximum feasible answer** problem.
+
+### 11.2 Sort the positions
+
+```text
+stalls = [1, 2, 4, 8, 9]
+```
+
+Sorting allows us to greedily place each next cow at the earliest possible stall that maintains the required distance.
+
+### 11.3 Feasibility function
 
 For a guessed distance `d`:
 
-- Check whether we can place all cows with at least distance `d` between them.
-- If distance `d` is feasible, smaller distances are also feasible.
-- If `d` is infeasible, larger distances are also infeasible.
+1. Place the first cow at the first stall.
+2. Move from left to right.
+3. Place the next cow at the first stall at least `d` away from the previous cow.
+4. Continue until all cows are placed or stalls run out.
 
-Feasibility shape:
+If all cows can be placed, `d` is feasible.
+
+If a distance is feasible, every smaller distance is also feasible.
 
 ```text
-Distance:    1  2  3  4  5  6  7
-Feasible:    T  T  T  T  F  F  F
+Distance:    1   2   3   4   5   6   7
+Feasible:    T   T   T   T   F   F   F
                         ↑
                    last True
 ```
 
-We need the **last feasible distance**.
-
-A common implementation uses an upper midpoint to avoid getting stuck:
+### 11.4 Python implementation using `while left <= right`
 
 ```python
-while left < right:
-    mid = left + (right - left + 1) // 2
+def aggressive_cows(stalls: list[int], cows: int) -> int:
+    if cows <= 0 or cows > len(stalls):
+        return -1
 
-    if can_place(mid):
-        left = mid
-    else:
-        right = mid - 1
+    stalls = sorted(stalls)
+
+    def can_place(distance: int) -> bool:
+        count = 1
+        last_position = stalls[0]
+
+        for position in stalls[1:]:
+            if position - last_position >= distance:
+                count += 1
+                last_position = position
+
+                if count >= cows:
+                    return True
+
+        return count >= cows
+
+    left = 0
+    right = stalls[-1] - stalls[0]
+    ans = -1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        if can_place(mid):
+            ans = mid
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return ans
 ```
 
-Why add `1` before dividing? When `left` and `right` are adjacent, the upper midpoint is `right`. If it is feasible, setting `left = mid` makes progress.
+### 11.5 Why do we move right when feasible?
 
-### 5.13 Minimum feasible vs maximum feasible
+We want the **maximum** feasible distance.
 
-| Search goal | Feasibility shape | If `mid` is feasible | If `mid` is infeasible |
-|---|---|---|---|
-| Minimum feasible | `F F F T T T` | `right = mid` | `left = mid + 1` |
-| Maximum feasible | `T T T F F F` | `left = mid` with upper midpoint | `right = mid - 1` |
+If `mid` is feasible:
 
-### 5.14 How to recognise Binary Search on Answer
+- Save it.
+- Try a larger distance.
+- Use `left = mid + 1`.
 
-Look for problem wording such as:
+If it is infeasible, larger distances will also be infeasible. Move left.
 
-- Minimise the maximum.
-- Maximise the minimum.
-- Smallest capacity such that…
-- Minimum speed to finish within…
-- Maximum distance that can be maintained.
-- Split / allocate / distribute under a limit.
+### 11.6 Complexity
 
-The wording is a clue, not proof. You still need a monotonic feasibility function.
-
-### 5.15 Complexity
-
-If the answer range has size `R` and one feasibility check costs `C`:
-
-\[
-\boxed{O(C\log R)}
-\]
-
-The complexity is based on the number of candidate answers, not necessarily the length of the input array.
-
-### 5.16 The invariant
-
-For minimum feasible search:
-
-> The answer remains inside `[left, right]`, and values below `left` are known to be infeasible while values at or above the feasible boundary are candidates.
-
-For maximum feasible search, the roles reverse.
-
-**Remember:** First derive `canAchieve(x)`. Then prove whether feasibility changes from false to true or true to false. Only then write the binary search.
+- Sorting: \(O(n\log n)\).
+- One feasibility check: \(O(n)\).
+- Binary search: \(O(\log R)\), where \(R\) is the coordinate range.
+- Total: \(O(n\log n+n\log R)\).
+- Extra space depends on the sorting implementation.
 
 ---
 
-## 6. Pattern: Peak Element
+## 12. Minimum feasible vs maximum feasible
 
-### 6.1 Understand the problem
+| Search goal | Feasibility pattern | If `mid` is feasible | If `mid` is infeasible |
+|---|---|---|---|
+| Minimum feasible | `F F F T T T` | Save; `right = mid - 1` | `left = mid + 1` |
+| Maximum feasible | `T T T F F F` | Save; `left = mid + 1` | `right = mid - 1` |
+
+The most common mistake is writing the wrong direction after a feasibility check.
+
+Before coding, draw the shape of the condition.
+
+---
+
+# Part IV — Other binary-search structures
+
+## 13. Pattern: Find a Peak Element
+
+### 13.1 Understand the problem
 
 A peak element is greater than its neighbouring elements.
 
@@ -1091,23 +1539,25 @@ nums[i]>nums[i-1]
 nums[i]>nums[i+1]
 \]
 
-For a boundary element, the missing neighbour can be treated as negative infinity.
+At a boundary, the missing neighbour is treated as negative infinity.
 
 Example:
 
 ```text
 nums = [1, 3, 5, 4, 2]
+
+            5
+          /   \
+        3       4
+      /           \
+     1              2
 ```
 
 The peak is `5` at index `2`.
 
-The surprising part:
+The array does not need to be globally sorted.
 
-> The array does not need to be sorted for binary search to find a peak.
-
-### 6.2 Why can we use binary search without a sorted array?
-
-We use the local slope around `mid`.
+### 13.2 Use the slope around the midpoint
 
 Compare:
 
@@ -1117,120 +1567,76 @@ nums[mid] and nums[mid + 1]
 
 There are two cases.
 
-**Case 1: The array is rising at `mid`**
+**Case 1: Rising slope**
 
 \[
 nums[mid]<nums[mid+1]
 \]
 
-The next element is higher. Moving right follows an uphill direction. Continuing in that direction must eventually reach a peak, because the array is finite and either:
-
-- The slope eventually turns downward, creating a peak.
-- We reach the right boundary, which is a peak under the boundary convention.
-
-So we can discard the left side through `mid`:
+The next element is higher. A peak must exist to the right, so discard the left part through `mid`.
 
 ```python
 left = mid + 1
 ```
 
-**Case 2: The array is falling at `mid`**
+**Case 2: Falling slope**
 
 \[
 nums[mid]>nums[mid+1]
 \]
 
-A peak must exist at `mid` or somewhere to its left. Keep `mid`:
+A peak exists at `mid` or somewhere to its left.
 
-```python
-right = mid
-```
+We save `mid` as a candidate, then search left. If `mid` itself is not a peak, a peak is guaranteed to exist earlier in the interval.
 
-### 6.3 Visual intuition
+### 13.3 Inclusive-interval implementation
 
-```text
-nums = [1, 3, 5, 4, 2]
-
-                5  ← peak
-              /   \
-            3       4
-          /           \
-         1              2
-```
-
-At a rising slope, move right. At a falling slope, keep the left side including `mid`.
-
-### 6.4 Walkthrough
-
-| Iteration | `left` | `right` | `mid` | Compare | Decision |
-|---:|---:|---:|---:|---|---|
-| 1 | 0 | 4 | 2 | 5 > 4 | Peak at `mid` or left → `right = 2` |
-| 2 | 0 | 2 | 1 | 3 < 5 | Peak must be right → `left = 2` |
-| 3 | 2 | 2 | — | One index remains | Peak at index 2 |
-
-### 6.5 Python implementation
+This version assumes adjacent values are distinct, as in the standard peak-element problem.
 
 ```python
 def find_peak_element(nums: list[int]) -> int:
-    left, right = 0, len(nums) - 1
+    if not nums:
+        return -1
 
-    while left < right:
+    left, right = 0, len(nums) - 1
+    ans = -1
+    n = len(nums)
+
+    while left <= right:
         mid = left + (right - left) // 2
 
-        if nums[mid] > nums[mid + 1]:
-            right = mid
+        right_value = nums[mid + 1] if mid + 1 < n else float("-inf")
+
+        if nums[mid] > right_value:
+            ans = mid
+            right = mid - 1
         else:
             left = mid + 1
 
-    return left
+    return ans
 ```
 
-The function returns an index. The peak value is `nums[index]`.
+### 13.4 Why save `mid` on a falling slope?
 
-### 6.6 Why `while left < right`?
+A falling slope guarantees a peak at `mid` or to its left.
 
-We compare `nums[mid]` with `nums[mid + 1]`, so `mid` must always be less than `right`.
+- If `mid` is itself a peak, saving it preserves the answer.
+- If `mid` is not a peak, a peak exists earlier, and the search continues there.
 
-Using `left < right` guarantees that `mid + 1` is a valid index.
+### 13.5 Complexity
 
-The updates also preserve a possible peak:
-
-- `right = mid` keeps `mid`.
-- `left = mid + 1` discards `mid` and everything before it.
-
-The interval shrinks until one index remains.
-
-### 6.7 Do we always find the global maximum?
-
-No. The question asks for **a local peak**, not necessarily the global maximum.
-
-An array can contain multiple peaks. The algorithm is allowed to return any one of them.
-
-### 6.8 Complexity
-
-- **Time:** \(O(\log n)\)
-- **Extra space:** \(O(1)\)
-
-### 6.9 The invariant
-
-> The current interval always contains at least one peak.
-
-The slope tells us which half is guaranteed to contain a peak.
-
-**Remember:** For peak search, do not ask whether the array is sorted. Ask whether the slope is rising or falling at the midpoint.
+- Time: \(O(\log n)\).
+- Extra space: \(O(1)\).
 
 ---
 
-## 7. Pattern: Binary Search in a 2D Matrix
+## 14. Pattern: Search in a 2D Matrix
 
-### 7.1 First clarify what “sorted matrix” means
+First identify which sorted property the matrix guarantees. There are two different problem types.
 
-There are two different matrix properties, and they require different algorithms.
+### 14.1 Type A — Fully sorted in row-major order
 
-**Type A — Fully sorted in row-major order**
-
-- Each row is sorted.
-- The first element of a row is greater than the last element of the previous row.
+Every row is sorted, and the first value of each row is greater than the last value of the previous row.
 
 Example:
 
@@ -1240,43 +1646,15 @@ Example:
 13 15  17
 ```
 
-If we read row by row, the entire matrix is one sorted sequence.
-
-**Type B — Rows and columns are independently sorted**
-
-- Each row is sorted left to right.
-- Each column is sorted top to bottom.
-- But the first value of a row is not necessarily greater than the last value of the previous row.
-
-Example:
+Reading row by row produces one globally sorted sequence:
 
 ```text
-1  4  7
-2  5  8
-3  6  9
+1, 3, 5, 7, 9, 11, 13, 15, 17
 ```
 
-This is not globally sorted in row-major order:
+We can perform binary search on a virtual one-dimensional array without physically creating it.
 
-```text
-1, 4, 7, 2, 5, 8, ...
-```
-
-Do not use the same algorithm for both.
-
----
-
-### 7.2 Type A: Fully sorted matrix — treat it as a 1D array
-
-#### Build the intuition
-
-For an `m × n` matrix, there are `m * n` elements.
-
-Because the matrix is globally sorted row by row, we can pretend they form a single sorted array.
-
-Instead of converting the matrix into a new array, map a one-dimensional index back to row and column.
-
-For a virtual 1D index `mid`:
+For a virtual index `mid`:
 
 \[
 row=mid//cols
@@ -1286,59 +1664,13 @@ row=mid//cols
 col=mid\%cols
 \]
 
-Then the matrix value is:
+The matrix value is:
 
 ```python
 matrix[row][col]
 ```
 
-### 7.3 Walkthrough
-
-```text
-matrix =
-[
-  [1,  3,  5],
-  [7,  9, 11],
-  [13, 15, 17]
-]
-
-target = 9
-cols = 3
-```
-
-There are 9 virtual positions, indexed `0..8`.
-
-| Virtual index | Row | Column | Value |
-|---:|---:|---:|---:|
-| 0 | 0 | 0 | 1 |
-| 1 | 0 | 1 | 3 |
-| 2 | 0 | 2 | 5 |
-| 3 | 1 | 0 | 7 |
-| 4 | 1 | 1 | 9 |
-| 5 | 1 | 2 | 11 |
-| 6 | 2 | 0 | 13 |
-| 7 | 2 | 1 | 15 |
-| 8 | 2 | 2 | 17 |
-
-Binary search checks virtual index `4`:
-
-\[
-row=4//3=1
-\]
-
-\[
-col=4\%3=1
-\]
-
-So:
-
-```python
-matrix[1][1] == 9
-```
-
-Found.
-
-### 7.4 Python implementation — fully sorted matrix
+### 14.2 Python implementation — fully sorted matrix
 
 ```python
 def search_matrix(matrix: list[list[int]], target: int) -> bool:
@@ -1369,37 +1701,58 @@ def search_matrix(matrix: list[list[int]], target: int) -> bool:
     return False
 ```
 
-Complexity:
+### 14.3 Dry run
+
+```text
+matrix =
+[
+  [1,  3,  5],
+  [7,  9, 11],
+  [13, 15, 17]
+]
+
+target = 9
+cols = 3
+```
+
+There are 9 virtual positions, indexed `0..8`.
+
+| Virtual index | Row | Column | Value |
+|---:|---:|---:|---:|
+| 0 | 0 | 0 | 1 |
+| 1 | 0 | 1 | 3 |
+| 2 | 0 | 2 | 5 |
+| 3 | 1 | 0 | 7 |
+| 4 | 1 | 1 | 9 |
+| 5 | 1 | 2 | 11 |
+| 6 | 2 | 0 | 13 |
+| 7 | 2 | 1 | 15 |
+| 8 | 2 | 2 | 17 |
+
+At virtual index `4`:
 
 \[
-O(\log(mn))
+row=4//3=1
 \]
-
-Extra space:
 
 \[
-O(1)
+col=4\%3=1
 \]
-
----
-
-### 7.5 Type B: Rows and columns sorted — staircase search
-
-This is not ordinary binary search over a single sorted sequence. It is a **monotonic staircase search** that eliminates a row or column at each step.
-
-Start at the top-right corner.
-
-Why?
-
-At the top-right cell:
-
-- Everything to the left is smaller.
-- Everything below is larger.
 
 Therefore:
 
-- If current value is too large, move left.
-- If current value is too small, move down.
+```python
+matrix[1][1] == 9
+```
+
+Found.
+
+### 14.4 Complexity
+
+- Time: \(O(\log(mn))\).
+- Extra space: \(O(1)\).
+
+### 14.5 Type B — Rows and columns sorted independently
 
 Example:
 
@@ -1407,17 +1760,21 @@ Example:
 1  4  7
 2  5  8
 3  6  9
-
-target = 5
 ```
 
-| Position | Value | Comparison | Move |
-|---|---:|---|---|
-| `(0, 2)` | 7 | Too large | Left |
-| `(0, 1)` | 4 | Too small | Down |
-| `(1, 1)` | 5 | Equal | Found |
+Each row is sorted left to right, and each column is sorted top to bottom. However, the entire matrix is not necessarily sorted in row-major order.
 
-### 7.6 Python implementation — row and column sorted
+This problem is not a standard binary search over one continuous interval. It uses a **staircase search**.
+
+Start at the top-right cell:
+
+- Everything to the left is smaller.
+- Everything below is larger.
+
+Therefore:
+
+- If the current value is too large, move left.
+- If it is too small, move down.
 
 ```python
 def search_row_col_sorted(matrix: list[list[int]], target: int) -> bool:
@@ -1435,236 +1792,466 @@ def search_row_col_sorted(matrix: list[list[int]], target: int) -> bool:
 
         if value == target:
             return True
-
         elif value > target:
             col -= 1
-
         else:
             row += 1
 
     return False
 ```
 
-At every step, one full row or column is eliminated.
+This is the intentional exception to the binary-search loop convention: it is not binary search, and its two pointers represent a matrix position rather than the endpoints of one candidate interval.
 
-- **Time:** \(O(m+n)\)
-- **Extra space:** \(O(1)\)
+Complexity:
 
-### 7.7 Compare the two matrix types
+- Time: \(O(m+n)\).
+- Extra space: \(O(1)\).
+
+### 14.6 Compare the matrix types
 
 | Property | Fully row-major sorted | Rows and columns sorted |
 |---|---|---|
-| Entire matrix is one sorted sequence? | Yes | Not necessarily |
-| Technique | 1D binary search mapping | Top-right staircase |
+| One globally sorted sequence? | Yes | Not necessarily |
+| Technique | Virtual 1D binary search | Top-right staircase |
 | Time | \(O(\log(mn))\) | \(O(m+n)\) |
-| Coordinates | `row = mid // cols`, `col = mid % cols` | Move row/column pointers |
-| Main clue | First element of each row follows previous row's last | Each row and each column sorted independently |
-
-**Remember:** Before searching a matrix, clarify which sorted property is guaranteed. Fully sorted row-major and row/column sorted are different problems.
+| Main clue | Each row follows the previous row | Every row and every column is sorted |
 
 ---
 
-# Part III — Important binary-search variations
+# Part V — Important variations
 
-## 8. Other problems that use the same reasoning
+## 15. Single Element in a Sorted Array
 
-The original notes include several problems that are not separate core patterns here, but are useful extensions of the same binary-search methodology.
+### 15.1 Understand the pattern
 
-| Problem | Related pattern | What is being searched? |
-|---|---|---|
-| Single Element in a Sorted Array | Index-parity binary search | The side where pair alignment breaks |
-| Kth Missing Positive Number | Binary Search on Answer / boundary | First index where missing-count reaches K |
-| Median of Two Sorted Arrays | Advanced partition binary search | A partition point, not a value |
-| Aggressive Cows | Binary Search on Answer | Maximum feasible minimum distance |
-| Book Allocation | Binary Search on Answer | Minimum feasible maximum pages |
-| Painter's Partition | Binary Search on Answer | Minimum feasible maximum workload |
-| Split Array Largest Sum | Binary Search on Answer | Minimum feasible largest subarray sum |
-| 2D Peak Element | 2D binary-search variation | A column containing a peak |
+In a sorted array, every value appears exactly twice except one value.
 
-### 8.1 Single Element in a Sorted Array — parity insight
+Example:
 
-In a sorted array where every element appears twice except one:
+```text
+nums = [1, 1, 2, 3, 3, 4, 4, 8, 8]
+```
 
-- Before the single element, pairs begin at even indices.
-- After the single element, this alignment shifts.
+The single element is `2`.
 
-Binary search can check whether `mid` is aligned with its pair and determine which side contains the single element.
+### 15.2 The pair-alignment observation
 
-The monotonic property is not the values themselves; it is the **pair-index alignment**.
+Before the single element:
 
-### 8.2 Kth Missing Positive Number — count boundary
+- The first element of each pair is at an even index.
+- The second element is at an odd index.
 
-For a sorted positive array, at index `i`, the number of missing positive integers before `arr[i]` is:
+After the single element, this alignment shifts.
+
+```text
+Index:   0  1  2  3  4  5  6  7  8
+Value:   1  1  2  3  3  4  4  8  8
+Pair:   [1, 1]  [3, 3]  [4, 4]  [8, 8]
+                 ↑
+          alignment changes
+```
+
+We can search the pair positions for the first pair that does not match.
+
+### 15.3 Implementation
+
+```python
+def single_non_duplicate(nums: list[int]) -> int:
+    n = len(nums)
+
+    if n == 1:
+        return nums[0]
+
+    left = 0
+    right = n // 2 - 1
+    ans = -1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        first = 2 * mid
+        second = first + 1
+
+        if nums[first] == nums[second]:
+            # This pair is valid; the single element is after it.
+            left = mid + 1
+        else:
+            # The first mismatched pair is here or earlier.
+            ans = first
+            right = mid - 1
+
+    if ans == -1:
+        return nums[-1]
+
+    return nums[ans]
+```
+
+### 15.4 Complexity
+
+- Time: \(O(\log n)\).
+- Extra space: \(O(1)\).
+
+---
+
+## 16. Kth Missing Positive Number
+
+### 16.1 Understand the problem
+
+Given a sorted array of positive integers, find the `k`th positive number that is missing.
+
+Example:
+
+```text
+arr = [2, 3, 4, 7, 11]
+k = 5
+```
+
+Missing values:
+
+```text
+1, 5, 6, 8, 9, 10, ...
+```
+
+The fifth missing positive number is `9`.
+
+### 16.2 Count missing numbers before an index
+
+At index `i`, if the array contained no missing values, the expected value would be `i + 1`.
+
+Therefore:
 
 \[
 missing(i)=arr[i]-(i+1)
 \]
 
-This count is non-decreasing as `i` moves right.
+For the example:
 
-We can binary search for the first index where the number of missing values is at least `k`.
+| Index `i` | `arr[i]` | Missing count |
+|---:|---:|---:|
+| 0 | 2 | \(2-1=1\) |
+| 1 | 3 | \(3-2=1\) |
+| 2 | 4 | \(4-3=1\) |
+| 3 | 7 | \(7-4=3\) |
+| 4 | 11 | \(11-5=6\) |
 
-This is another first-true boundary search over a monotonic function.
+The missing count is non-decreasing, so we search for the first index where it becomes at least `k`.
 
-### 8.3 Median of Two Sorted Arrays — advanced partition
+### 16.3 Implementation with an inclusive interval
 
-This problem binary-searches a partition position in one array.
+```python
+def kth_missing_positive(arr: list[int], k: int) -> int:
+    left = 0
+    right = len(arr) - 1
+    ans = len(arr)
 
-The goal is to split both arrays so that:
+    while left <= right:
+        mid = left + (right - left) // 2
 
-- The left partition contains half the total elements (or one extra).
+        missing = arr[mid] - (mid + 1)
+
+        if missing >= k:
+            ans = mid
+            right = mid - 1
+        else:
+            left = mid + 1
+
+    return ans + k
+```
+
+### 16.4 Why does `ans + k` give the answer?
+
+The first index where the missing count reaches `k` tells us how many array elements appear before the answer.
+
+If the boundary index is `ans`, then the answer is:
+
+\[
+\boxed{ans+k}
+\]
+
+If no array index reaches the required missing count, `ans` remains `len(arr)`, and the same formula works.
+
+### 16.5 Complexity
+
+- Time: \(O(\log n)\).
+- Extra space: \(O(1)\).
+
+---
+
+## 17. Median of Two Sorted Arrays — Advanced Partition Search
+
+### 17.1 Understand the problem
+
+Given two sorted arrays, find their median without merging them.
+
+The important idea is to find a partition in both arrays such that:
+
+- The left partition contains half the elements, or one extra element when the total count is odd.
 - Every value in the left partition is less than or equal to every value in the right partition.
 
-The median can then be determined from the boundary values.
+We binary-search the partition position in the smaller array.
 
-This is an advanced variation; its core idea is still preserving a valid partition while binary-searching a monotonic boundary.
+### 17.2 Partition representation
+
+Suppose:
+
+```text
+A = [1, 3, 8]
+B = [2, 7, 10, 11]
+```
+
+A valid partition may look like:
+
+```text
+A: [1, 3 | 8]
+B: [2, 7 | 10, 11]
+
+Left side:  [1, 3, 2, 7]
+Right side: [8, 10, 11]
+```
+
+The largest value on the left must not exceed the smallest value on the right.
+
+### 17.3 Conditions for a valid partition
+
+Let:
+
+- `left_a` be the final value on A's left side.
+- `right_a` be the first value on A's right side.
+- `left_b` be the final value on B's left side.
+- `right_b` be the first value on B's right side.
+
+A valid partition satisfies:
+
+\[
+left_a\leq right_b
+\]
+
+and
+
+\[
+left_b\leq right_a
+\]
+
+Use negative and positive infinity when a partition is at an array boundary.
+
+### 17.4 Implementation using `while left <= right`
+
+```python
+def find_median_sorted_arrays(
+    nums1: list[int],
+    nums2: list[int]
+) -> float:
+    # Binary-search the smaller array.
+    if len(nums1) > len(nums2):
+        nums1, nums2 = nums2, nums1
+
+    m, n = len(nums1), len(nums2)
+
+    left = 0
+    right = m
+    half = (m + n + 1) // 2
+
+    while left <= right:
+        i = left + (right - left) // 2
+        j = half - i
+
+        left_a = float("-inf") if i == 0 else nums1[i - 1]
+        right_a = float("inf") if i == m else nums1[i]
+
+        left_b = float("-inf") if j == 0 else nums2[j - 1]
+        right_b = float("inf") if j == n else nums2[j]
+
+        if left_a <= right_b and left_b <= right_a:
+            if (m + n) % 2 == 1:
+                return float(max(left_a, left_b))
+
+            return (
+                max(left_a, left_b) + min(right_a, right_b)
+            ) / 2
+
+        elif left_a > right_b:
+            right = i - 1
+
+        else:
+            left = i + 1
+
+    raise ValueError("Input arrays must be sorted")
+```
+
+### 17.5 Complexity
+
+If `m` is the length of the smaller array:
+
+- Time: \(O(\log m)\).
+- Extra space: \(O(1)\).
+
+This is an advanced example of binary-searching a valid partition rather than searching for a value.
 
 ---
 
-# Part IV — Choosing the right binary search
+## 18. 2D Peak Element
 
-## 9. Classic vs Boundary vs Answer Search
+### 18.1 Understand the problem
 
-| Pattern | Search space | Question | Typical loop |
-|---|---|---|---|
-| Classic Binary Search | Sorted indices | Is the target at `mid`? | `left <= right` |
-| Lower Bound | Sorted indices | Where is the first `>= target`? | `left < right` |
-| Upper Bound | Sorted indices | Where is the first `> target`? | `left < right` |
-| Rotated Array | Sorted-but-rotated indices | Which half is sorted, and where can target be? | `left <= right` |
-| Binary Search on Answer | Numeric answer range | Is this guessed answer feasible? | Depends on first/last boundary |
-| Peak Element | Index range | Which direction contains a peak? | `left < right` |
-| 2D Fully Sorted | Virtual flattened indices | Where is the target in row-major order? | `left <= right` |
-| 2D Row/Column Sorted | Matrix staircase | Which row or column can be eliminated? | Not standard binary search |
+A 2D peak is a cell greater than its up, down, left, and right neighbours. Missing neighbours at matrix boundaries are treated as negative infinity.
 
-## 10. The most important boundary distinction
+The standard approach binary-searches columns.
 
-Many binary-search bugs come from mixing two different interval styles.
+For a chosen middle column:
 
-### Closed interval: `[left, right]`
+1. Find the maximum element in that column.
+2. Compare it with its left and right neighbours.
+3. If it is greater than both, it is a 2D peak.
+4. If the right neighbour is greater, move right.
+5. Otherwise, move left.
 
-Used in classic exact search.
+### 18.2 Implementation
+
+This version assumes adjacent cells are distinct, as in the standard 2D peak problem.
 
 ```python
-left = 0
-right = n - 1
+def find_peak_grid(matrix: list[list[int]]) -> list[int]:
+    if not matrix or not matrix[0]:
+        return [-1, -1]
 
-while left <= right:
-    mid = left + (right - left) // 2
+    rows = len(matrix)
+    cols = len(matrix[0])
 
-    if nums[mid] == target:
-        return mid
-    elif nums[mid] < target:
-        left = mid + 1
-    else:
-        right = mid - 1
+    left = 0
+    right = cols - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        # Find the maximum element in the middle column.
+        max_row = 0
+
+        for row in range(1, rows):
+            if matrix[row][mid] > matrix[max_row][mid]:
+                max_row = row
+
+        value = matrix[max_row][mid]
+
+        left_value = (
+            matrix[max_row][mid - 1]
+            if mid > 0
+            else float("-inf")
+        )
+
+        right_value = (
+            matrix[max_row][mid + 1]
+            if mid + 1 < cols
+            else float("-inf")
+        )
+
+        if value > left_value and value > right_value:
+            return [max_row, mid]
+
+        if value < right_value:
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return [-1, -1]
 ```
 
-When the target is not found, the interval becomes empty when `left > right`.
+### 18.3 Complexity
 
-### Half-open interval: `[left, right)`
+For `m` rows and `n` columns:
 
-Often used for lower and upper bound.
-
-```python
-left = 0
-right = n
-
-while left < right:
-    mid = left + (right - left) // 2
-
-    if condition(mid):
-        right = mid
-    else:
-        left = mid + 1
-```
-
-When the boundary is found, `left == right`.
-
-### Why does boundary search keep `mid`?
-
-In lower bound, when `condition(mid)` is true, `mid` may be the first true position.
-
-So we cannot discard it:
-
-```python
-right = mid
-```
-
-In classic search, when `nums[mid]` is not equal to the target, `mid` cannot be the answer:
-
-```python
-right = mid - 1
-# or
-left = mid + 1
-```
-
-This is the reasoning behind the different updates.
+- Finding the maximum in one column: \(O(m)\).
+- Binary search over columns: \(O(\log n)\).
+- Total: \(O(m\log n)\).
+- Extra space: \(O(1)\).
 
 ---
 
-## 11. Common mistakes and how to reason through them
+# Part VI — Choosing and debugging the right pattern
+
+## 19. Pattern comparison
+
+| Pattern | What is searched? | Search rule |
+|---|---|---|
+| Classic binary search | Exact value in sorted array | Compare equality and value |
+| Lower bound | First value `>= target` | First true |
+| Upper bound | First value `> target` | First true |
+| First occurrence | First matching position | Lower bound |
+| Last occurrence | Last matching position | Upper bound minus one |
+| Rotated array | Target in rotated sorted array | Identify sorted half |
+| Minimum in rotated array | Pivot / minimum index | Compare middle with right endpoint |
+| Binary search on answer | Feasible numeric answer | First true or last true |
+| Peak element | Local maximum | Follow rising/falling slope |
+| Fully sorted 2D matrix | Virtual flattened index | Ordinary binary search |
+| Row/column sorted matrix | Matrix row/column position | Staircase elimination, not binary search |
+| Single element | Pair alignment boundary | Search first mismatched pair |
+| Kth missing positive | Missing-count boundary | First index with missing count `>= k` |
+| Median of two arrays | Valid partition | Search a partition index |
+| 2D peak | Column containing a peak | Search based on neighbouring columns |
+
+## 20. Common mistakes
 
 | Mistake | Why it happens | Correct reasoning |
 |---|---|---|
-| Using `left < right` for every problem | Loop templates are memorised without interval meaning | Decide whether the interval is closed or half-open |
-| Using `left = mid` with lower midpoint | Can fail to make progress when `mid == left` | Use `left = mid + 1` for first-true false branch; use upper midpoint for last-true search |
-| Returning immediately on equality in lower bound | Confuses exact search with boundary search | A match is only a candidate; keep searching for the first boundary |
-| Using binary search on unsorted data | Assumes all binary search needs a sorted array | A different monotonic property must justify elimination |
-| Ignoring duplicates in rotated arrays | Equal endpoints may hide which half is sorted | Shrink both ends when values give no direction |
-| Mixing up `>=` and `>` | Lower and upper bound sound similar | Lower is first `>=`; upper is first `>` |
-| Searching the wrong answer range | Feasibility is correct but bounds exclude the answer | Prove minimum and maximum possible answers before coding |
-| Wrong feasibility direction | Confuses minimum-feasible and maximum-feasible | Draw the `False → True` or `True → False` array first |
-| Using row-major binary search on a staircase matrix | Assumes the whole matrix is globally sorted | Clarify the matrix's exact sorted property |
-| Accessing `mid + 1` when `mid == right` | Wrong interval condition | Peak search uses `left < right` |
+| Using different loop conditions without understanding why | Multiple templates are memorised | Use a closed interval and `while left <= right` in the binary-search patterns here |
+| Writing `left = mid` | The interval may not shrink | Move past a checked midpoint with `mid + 1` |
+| Writing `right = mid` | The interval may not shrink | Move past a checked midpoint with `mid - 1` after saving a candidate |
+| Forgetting `ans = mid` | A valid boundary candidate gets discarded | Save a candidate before searching for a better one |
+| Returning immediately on equality in lower bound | Confuses exact search with boundary search | Continue searching for an earlier valid position |
+| Mixing lower and upper bound | Their names sound similar | Lower is first `>=`; upper is first `>` |
+| Searching an unsorted array with classic binary search | Assumes every array problem is ordered | Identify another monotonic property first |
+| Ignoring duplicates in rotated arrays | Equal endpoints hide the sorted half | Shrink equal endpoints safely |
+| Choosing incorrect answer bounds | Feasibility may be correct but the answer is excluded | Prove the smallest and largest possible answers |
+| Reversing feasibility updates | Confuses minimum and maximum feasible | Draw the false/true pattern first |
+| Using row-major search on a staircase matrix | Assumes the matrix is globally sorted | Identify the exact matrix ordering guarantee |
+| Accessing `mid + 1` at the final index | Does not handle the boundary | Use a boundary check or a sentinel value |
 
-### 11.1 A five-question check before coding
+## 21. Five questions before writing code
 
-1. What exactly am I searching: value, first/last boundary, peak, or answer?
-2. What is the search interval and does it include `right`?
-3. What monotonic property lets me discard one side?
-4. If the condition is true at `mid`, should I keep `mid` or discard it?
-5. What condition makes the loop terminate with the correct answer?
+1. What exactly am I searching: an exact value, a first/last boundary, a peak, a partition, or an answer?
+2. What are the smallest and largest valid candidates?
+3. What does the midpoint tell me?
+4. If the midpoint is a valid candidate, do I save it before moving past it?
+5. What condition proves the interval has no candidates left?
 
-If you can answer these five questions, the code usually becomes straightforward.
+If you can answer these questions, the implementation becomes much easier.
 
 ---
 
-# Part V — Pattern navigation and practice
+# Part VII — Decision flow and practice
 
-## 12. Decision flowchart
+## 22. Decision flowchart
 
 ```mermaid
 flowchart TD
-    A([Binary Search Problem]) --> B{What is the search space?}
+    A["Binary Search Problem"] --> B{"What is being searched?"}
 
-    B -->|Sorted array| C{What do you need?}
-    C -->|Exact value| D[Classic Binary Search]
-    C -->|First / last / insertion boundary| E[Lower / Upper Bound]
-    C -->|Sorted but rotated| F[Rotated Array Search]
-    C -->|Peak / local maximum| G[Peak Element Search]
-    C -->|2D matrix| H{Which sorted property?}
+    B --> C["Exact value in sorted array"]
+    B --> D["First or last boundary"]
+    B --> E["Rotated sorted array"]
+    B --> F["Numeric answer range"]
+    B --> G["Peak element"]
+    B --> H["Two-dimensional matrix"]
+    B --> I["Advanced partition or index pattern"]
 
-    H -->|Fully row-major sorted| I[Flatten virtually and binary search]
-    H -->|Rows and columns sorted| J[Top-right staircase search]
+    C --> C1["Classic binary search"]
+    D --> D1["Save ans and find first or last true"]
+    E --> E1["Identify the sorted half"]
+    F --> F1["Build a monotonic feasibility check"]
+    G --> G1["Follow the local slope"]
+    H --> H1{"What is sorted?"}
+    I --> I1["Preserve the partition or pair invariant"]
 
-    B -->|Numeric answer range| K{Can you define a monotonic feasibility check?}
-    K -->|Yes| L{Find minimum or maximum?}
-    L -->|Minimum feasible| M[First True: F F F T T T]
-    L -->|Maximum feasible| N[Last True: T T T F F F]
-    K -->|No| O[Binary search may not apply]
-
-    B -->|Unsorted index range| P{Does a monotonic property exist?}
-    P -->|Yes| Q[Identify what each side guarantees]
-    P -->|No| O
+    H1 --> H2["Fully row-major sorted"]
+    H1 --> H3["Rows and columns sorted"]
+    H2 --> H4["Flatten virtually and binary search"]
+    H3 --> H5["Use staircase search"]
 ```
 
----
+## 23. Suggested practice order
 
-## 13. Suggested practice order
+Build the concepts in this order. Each problem adds one new reason for eliminating part of the search space.
 
-Build the concepts in this order. Each step introduces one new reason for eliminating part of the search space.
-
-| Order | Pattern | Suggested starting problem |
+| Order | Pattern | Suggested problem |
 |---:|---|---|
 | 1 | Classic Binary Search | Binary Search |
 | 2 | Lower Bound | Search Insert Position |
@@ -1674,11 +2261,38 @@ Build the concepts in this order. Each step introduces one new reason for elimin
 | 6 | Binary Search on Answer | Koko Eating Bananas |
 | 7 | Binary Search on Answer | Capacity to Ship Packages Within D Days |
 | 8 | Maximum Feasible Answer | Aggressive Cows |
-| 9 | Peak Element | Find Peak Element |
-| 10 | Fully Sorted 2D Matrix | Search a 2D Matrix |
-| 11 | Row/Column Sorted Matrix | Search a 2D Matrix II |
-| 12 | Index-Parity Variation | Single Element in a Sorted Array |
-| 13 | Missing-Count Boundary | Kth Missing Positive Number |
-| 14 | Advanced Partition | Median of Two Sorted Arrays |
+| 9 | Book Allocation | Allocate Books |
+| 10 | Peak Element | Find Peak Element |
+| 11 | Fully Sorted 2D Matrix | Search a 2D Matrix |
+| 12 | Row/Column Sorted Matrix | Search a 2D Matrix II |
+| 13 | Pair Alignment | Single Element in a Sorted Array |
+| 14 | Missing-Count Boundary | Kth Missing Positive Number |
+| 15 | Advanced Partition | Median of Two Sorted Arrays |
+| 16 | 2D Peak | Find a Peak Element II |
 
-> **The objective is not to memorise fourteen binary-search solutions.** It is to understand what makes a search space monotonic, preserve the correct boundary, and prove that every discarded region cannot contain the answer.
+---
+
+# Final rule to remember
+
+For the binary-search patterns in these notes:
+
+```python
+left = smallest_candidate
+right = largest_candidate
+
+while left <= right:
+    mid = left + (right - left) // 2
+```
+
+Then choose the correct decision rule:
+
+- **Exact search:** return when found; otherwise discard the midpoint and the impossible half.
+- **First true:** save `mid`, then search left.
+- **Last true:** save `mid`, then search right.
+- **Rotated / peak / partition problems:** use the structural property to decide which region can still contain a valid answer.
+
+The most important idea is not the syntax by itself. It is the invariant:
+
+> Every candidate that could still be the answer remains represented by the current search interval or by the saved `ans`.
+
+The staircase search for a matrix whose rows and columns are independently sorted is deliberately kept separate because it is not binary search over one inclusive interval.
